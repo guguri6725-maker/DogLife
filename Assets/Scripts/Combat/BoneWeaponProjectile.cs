@@ -23,6 +23,7 @@ namespace DogLife
         LineRenderer visual;
         Material effectMaterial;
         BowFlightVisual bowVisual;
+        Material spiritGrain;
         SynthesizedComboVfx surroundVisual;
         float power=1,speedScale=1;
         // 발사 이후 처치나 무기 교체가 생겨도 왕복 전체에 같은 피해 배율을 사용합니다.
@@ -54,7 +55,9 @@ namespace DogLife
             p.fullyCharged=bow&&charge>=.99f;
             // 투사체와 함께 움직이는 합성형 금빛 장식은 충돌 판정과 분리합니다.
             var combat=owner?owner.GetComponent<BasicWeaponCombat>():null;
-            if(item.weaponForm==InventoryWeapon.WeaponForm.Synthesized&&combat&&combat.synthesizedSurroundVfx)
+            if (bow && combat && combat.SpiritBow && owner.TryGetComponent(out PlayerSpiritVisual spirit))
+                p.spiritGrain = spirit.GrainMaterial;
+            if(!p.spiritGrain&&item.weaponForm==InventoryWeapon.WeaponForm.Synthesized&&combat&&combat.synthesizedSurroundVfx)
             {
                 p.surroundVisual=Instantiate(combat.synthesizedSurroundVfx);
                 p.surroundVisual.InitializeProjectileSurround(go.transform,bow,direction);
@@ -93,21 +96,28 @@ namespace DogLife
                 // 장식 프리팹은 피해 판정과 별도로 비행을 표현합니다.
                 p.visual.enabled=false;trail.enabled=false;
                 p.bowVisual=Instantiate(move.bowFlightVisual,go.transform,false);
-                p.bowVisual.Initialize(item.boneOrigin==InventoryWeapon.BoneOrigin.Humanoid,synthesized,charge);
-                if(p.fullyCharged&&p.relics&&p.relics.Level(RelicEffect.BowSplitShot)==3){
+                if (p.spiritGrain) p.bowVisual.StyleSpirit(p.spiritGrain, charge, true);
+                else p.bowVisual.Initialize(item.boneOrigin==InventoryWeapon.BoneOrigin.Humanoid,synthesized,charge);
+                if(!p.spiritGrain&&p.fullyCharged&&p.relics&&p.relics.Level(RelicEffect.BowSplitShot)==3){
                     trail.enabled=true;trail.time=.35f;trail.startWidth=.22f*p.visualScale;
                     trail.startColor=item.weaponForm==InventoryWeapon.WeaponForm.Synthesized?new Color(1,.8f,.35f,.9f):Color.Lerp(color,Color.white,.7f);
                 }
             }
             if(bow&&p.fullyCharged&&p.relics&&p.relics.Level(RelicEffect.BowSplitShot)==3)
                 RelicMasteryVfx.Create(item,RelicMasteryVfx.Style.Arrow,position,direction,.2f,0,go.transform);
-            if(bow&&move.bowReleaseVisual)
+            if (p.spiritGrain) SpiritFloatingBow.Burst(position, direction, p.spiritGrain, charge, false);
+            else if(bow&&move.bowReleaseVisual)
                 Instantiate(move.bowReleaseVisual,position,Quaternion.LookRotation(direction)).Initialize(item.boneOrigin==InventoryWeapon.BoneOrigin.Humanoid,synthesized,charge);
             else p.Burst(position,Vector3.Cross(Vector3.up,direction),Vector3.up,.2f*p.visualScale);
             return p;
         }
         void Burst(Vector3 position,Vector3 x,Vector3 y,float radius)
         {
+            if (spiritGrain)
+            {
+                SpiritFloatingBow.Burst(position, -forward, spiritGrain, fullyCharged ? 1f : .4f, true);
+                return;
+            }
             if(item.weaponCategory==InventoryWeapon.WeaponCategory.Bow&&move.bowReleaseVisual)
             {
                 Instantiate(move.bowReleaseVisual,position,Quaternion.LookRotation(forward)).Initialize(item.boneOrigin==InventoryWeapon.BoneOrigin.Humanoid,true,0,true);return;

@@ -11,6 +11,35 @@ namespace DogLife
         public TrailRenderer[] ribbons;
         [Min(.1f)] public float trailDuration=.48f;
         bool finished;
+        ParticleSystem spiritDust;
+
+        internal void StyleSpirit(Material grain, float charge, bool flying)
+        {
+            Initialize(true, false, charge);
+            transform.localScale = Vector3.one * SpiritFloatingBow.ArrowScale;
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_Color", SpiritFloatingBow.Honey);
+            foreach (var bone in bones) if (bone) bone.SetPropertyBlock(block);
+            var light = Resources.Load<Material>("BoneEquipmentLine");
+            foreach (var line in arrowheads)
+            {
+                line.sharedMaterial = light;
+                line.startColor = SpiritFloatingBow.Coral;
+                line.endColor = SpiritFloatingBow.Honey;
+                line.startWidth = .047f;
+                line.endWidth = .022f;
+            }
+            coreTrail.enabled = glowTrail.enabled = flying;
+            if (!flying) return;
+            trailDuration = .29f;
+            coreTrail.sharedMaterial = glowTrail.sharedMaterial = light;
+            Setup(coreTrail, SpiritFloatingBow.Honey, .038f, .15f);
+            Setup(glowTrail, SpiritFloatingBow.Coral, Mathf.Lerp(.10f, .17f, charge), trailDuration);
+            spiritDust = SpiritFloatingBow.CreateDust("Arrow embers", transform, grain, true);
+            spiritDust.transform.localPosition = Vector3.back * .7f;
+            var emission = spiritDust.emission;
+            emission.rateOverDistance = Mathf.Lerp(8f, 18f, charge);
+        }
         public void Initialize(bool human,bool synthesized,float charge)
         {
             Color color=human?new Color(1,.22f,.12f):new Color(.15f,.8f,1);
@@ -43,6 +72,7 @@ namespace DogLife
             if(finished)return;finished=true;
             // 충돌 뒤 외형은 없애고 남은 비행 흔적만 부드럽게 지웁니다.
             transform.SetParent(null,true);body.SetActive(false);
+            if (spiritDust) spiritDust.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             if(coreTrail)coreTrail.emitting=false;if(glowTrail)glowTrail.emitting=false;
             foreach(var trail in ribbons)if(trail)trail.emitting=false;
             Destroy(gameObject,trailDuration*1.5f);

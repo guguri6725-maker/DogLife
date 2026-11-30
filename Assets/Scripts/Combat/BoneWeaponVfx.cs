@@ -75,12 +75,7 @@ namespace DogLife
                     float height=step==2?.06f*Mathf.Sin(angle*2):Mathf.Sin(angle)*(step==0?-.45f:secondStrike?-.5f:.3f);
                     arc[i]=center+(forward*Mathf.Cos(angle)+right*Mathf.Sin(angle))*reach+Vector3.up*height*scale;
                 }
-                var slash=Line(arc,color,material,(step==2?.85f:.65f)*scale,.3f);
-                slash.crescent=true;
-                slash.line.numCapVertices=0;
-                slash.line.widthCurve=new AnimationCurve(new Keyframe(0,0),new Keyframe(.2f,.65f),new Keyframe(.5f,1),new Keyframe(.8f,.65f),new Keyframe(1,0));
-                slash.line.widthMultiplier=slash.width;
-                return slash;
+                return SwordArc(arc, color, material, scale, step == 2);
             }
             if(category==InventoryWeapon.WeaponCategory.Spear)
             {
@@ -99,6 +94,17 @@ namespace DogLife
             if(category==InventoryWeapon.WeaponCategory.Dagger)Line(new[]{center+right*.35f*scale,center+forward*reach-right*.35f*scale},color,material,.055f*scale,.18f);
             return effect;
         }
+        internal static BoneWeaponVfx SwordArc(Vector3[] arc, Color color, Material material, float scale, bool finishing, float speed = 1f)
+        {
+            var slash = Line(arc, color, material, (finishing ? .85f : .65f) * scale, .3f / speed);
+            slash.crescent = true;
+            slash.line.numCapVertices = 0;
+            slash.line.widthCurve = new AnimationCurve(new Keyframe(0,0), new Keyframe(.2f,.65f),
+                new Keyframe(.5f,1), new Keyframe(.8f,.65f), new Keyframe(1,0));
+            slash.line.widthMultiplier = slash.width;
+            return slash;
+        }
+
         public static BoneWeaponVfx Ring(Vector3 center,Vector3 x,Vector3 y,float radius,Color tint,Material mat,float widthScale=1f)
         {
             var p=new Vector3[33];for(int i=0;i<p.Length;i++){float a=i*Mathf.PI/16;p[i]=center+(x*Mathf.Cos(a)+y*Mathf.Sin(a))*radius;}return Line(p,tint,mat,.045f*widthScale,.24f);

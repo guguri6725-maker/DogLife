@@ -22,7 +22,21 @@ namespace DogLife
         PlayerKarma karma;
         float karmaAttackSpeed=1f;
         public float KarmaDamageMultiplier=>1f/karmaAttackSpeed;
-        BasicWeaponMoveset move;
+        BasicWeaponMoveset move, spiritSwordMoveset;
+        PlayerSpiritVisual swordSpirit;
+        SpiritFloatingBow floatingBow;
+        bool spiritBow;
+        float SwordCutSeconds => .14f / AttackSpeed;
+        [SerializeField, Min(0f)] float swordPenultimateRecovery = .10f;
+        [SerializeField, Min(0f)] float swordFinisherRecovery = .24f;
+        float SwordRecoverySeconds => (FinishingStep ? swordFinisherRecovery
+            : step == move.attacks.Length - 2 ? swordPenultimateRecovery : 0f) / AttackSpeed;
+
+        const float SwordLinkGrace = .58f;
+        bool DoubleCut => move.secondaryStrikeTimes[step] > 0f;
+        internal bool GuidedSword => move && move == spiritSwordMoveset;
+        bool FinishingStep => GuidedSword ? step == move.attacks.Length - 1 : step == 2;
+        int PresentationStep => !GuidedSword ? step : FinishingStep ? 2 : step % 2;
         InventoryWeapon item;
         int step=-1;
         float started,endsAt;
@@ -64,27 +78,47 @@ namespace DogLife
         BoneWeaponProjectile activeBoomerang;
         LineRenderer chargeArrow;
         BowChargeVisual chargeEffect;
+        // Presentation follows the same strike clock as the damage and projectile paths.
+        public event System.Action<Vector3, float> StrikePerformed;
+        public float StrikePreparation
+        {
+            get
+            {
+                if (charging) return ChargeAmount;
+                if (step < 0 || !IsAttacking || Whirlwind) return 0;
+                float first = move.strikeTimes[step];
+                float elapsed = AttackElapsed;
+                if (!struck && thrustCount == 0) return Mathf.Clamp01(elapsed / Mathf.Max(.01f, first));
+                if (item.weaponCategory == InventoryWeapon.WeaponCategory.Spear && step == 2 && thrustCount < spearFinisherThreshold)
+                    return Mathf.InverseLerp(first + (thrustCount - 1) * spearThrustInterval, first + thrustCount * spearThrustInterval, elapsed);
+                if (!secondStruck && move.secondaryStrikeTimes != null && step < move.secondaryStrikeTimes.Length && move.secondaryStrikeTimes[step] > first)
+                    return Mathf.InverseLerp(first, move.secondaryStrikeTimes[step], elapsed);
+                return 0;
+            }
+        }
+
+        internal bool SpiritBow => spiritBow;
         public bool IsCharging=>charging;
         // 활 클립은 옆으로 서는 자세이므로 모델 전체의 방향으로 조준축을 맞춥니다.
-        public float VisualYawOffset=>move&&move.bowDrawClip&&item&&item.weaponCategory==InventoryWeapon.WeaponCategory.Bow?move.bowVisualYawOffset:0;
+        public float VisualYawOffset=>!spiritBow&&move&&move.bowDrawClip&&item&&item.weaponCategory==InventoryWeapon.WeaponCategory.Bow?move.bowVisualYawOffset:0;
         public bool BoomerangInFlight=>activeBoomerang;
         public float ChargeAmount=>charging?Mathf.Clamp01((Time.time-chargeStarted)*AttackSpeed/Mathf.Max(.1f,bowChargeSeconds)):shotCharge;
         public int ComboStep=>step+1;
         // 연속 찌르기는 첫 판정만 슬로를 허용해 이후 연타의 속도를 유지합니다.
         public bool AllowsMeleeHitSlow=>!item||item.weaponCategory!=InventoryWeapon.WeaponCategory.Spear||step!=2||thrustCount==1;
-        public bool LightMeleeHitSlow=>step>=0&&step<2;
+        public bool LightMeleeHitSlow=>step>=0&&(GuidedSword ? !FinishingStep : step<2);
         // 조작 연습에서 실제 콤보 입력 가능 구간을 안내합니다.
-        public bool ComboInputWindow=>IsAttacking&&!SingleAttack&&move&&step>=0&&step<move.attacks.Length-1&&Time.time>=ComboLinkTime-ComboBuffer;
+        public bool ComboInputWindow=>GuidedSword || IsAttacking&&!SingleAttack&&move&&step>=0&&step<move.attacks.Length-1&&Time.time>=ComboLinkTime-ComboBuffer;
         // 3타 완주 보상. 창은 12회 전체에 나눠 적용해 연타 횟수를 유지합니다.
-        public float MeleeFinishBonus=>step==2&&item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?1.25f:item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?1.35f:1.3f):1;
-        public bool MeleeFinisher=>step==2&&item&&(item.weaponCategory!=InventoryWeapon.WeaponCategory.Spear||thrustCount>=spearFinisherThreshold);
-        public float MeleePoise=>item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Spear&&step==2?(thrustCount>=spearFinisherThreshold?12:2):item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?(step==2?35:16):item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?(step==2?20:5):(step==2?25:10)):0;
+        public float MeleeFinishBonus=>FinishingStep&&item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?1.25f:item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?1.35f:1.3f):1;
+        public bool MeleeFinisher=>FinishingStep&&item&&(item.weaponCategory!=InventoryWeapon.WeaponCategory.Spear||thrustCount>=spearFinisherThreshold);
+        public float MeleePoise=>item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Spear&&step==2?(thrustCount>=spearFinisherThreshold?12:2):item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?(step==2?35:16):item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?(step==2?20:5):(FinishingStep?25:10)):0;
         public bool IsAttacking=>charging||(step>=0&&Time.time<endsAt);
-        bool UsesUpperBody=>item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&step<2));
+        bool UsesUpperBody=>item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&(GuidedSword ? !FinishingStep : step<2)));
         bool SingleAttack=>item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang);
         public bool LocksMovement=>IsAttacking&&!UsesUpperBody&&!RelicChannel;
         // 단검·활·부메랑 전체와 검·창 1·2타는 공격 중에도 점프와 앉기를 허용합니다.
-        public bool LocksPosture=>IsAttacking&&!RelicChannel&&!(item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&step>=0&&step<2)));
+        public bool LocksPosture=>IsAttacking&&!RelicChannel&&!(item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&step>=0&&(GuidedSword ? !FinishingStep : step<2))));
         // 기본형과 합성형은 같은 무기별 콤보와 애니메이션을 공유합니다.
         public bool Ready=>isActiveAndEnabled&&animator&&inventory&&inventory.EquippedWeapon;
         void Awake(){inventory=GetComponent<PlayerInventory>();motor=GetComponent<PlayerMotor>();weapons=GetComponent<PlayerWeapons>();health=GetComponent<CombatHealth>();karma=GetComponent<PlayerKarma>();relics=RelicLoadout.Get(gameObject);relicEffects=GetComponent<RelicCombatEffects>()??gameObject.AddComponent<RelicCombatEffects>();}
@@ -98,12 +132,21 @@ namespace DogLife
             if(SingleAttack&&IsAttacking)return;
             if(step<0){StartCombo();return;}
             if(SingleAttack){Cancel();StartCombo();return;}
+            if (GuidedSword)
+            {
+                if (Time.time < endsAt || (DoubleCut && !secondStruck)) queued = true;
+                else Begin(Time.time <= endsAt + SwordLinkGrace && !FinishingStep ? step + 1 : 0);
+                return;
+            }
             if(Time.time<endsAt)
             {
                 // 공격 초반의 클릭을 끝까지 보관하지 않고 연결 직전 입력 하나만 받습니다.
                 float buffer=ComboBuffer;
                 if(step<move.attacks.Length-1&&Time.time>=ComboLinkTime-buffer)
-                {queued=true;queuedUntil=Time.time+buffer;}
+                {
+                    queued = true;
+                    queuedUntil = Time.time + buffer;
+                }
                 return;
             }
             if(step<move.attacks.Length-1&&Time.time<=endsAt+ComboGrace)Begin(step+1);else StartCombo();
@@ -113,8 +156,19 @@ namespace DogLife
             item=inventory.EquippedWeapon;move=null;
             foreach(var candidate in movesets)if(candidate&&candidate.category==item.weaponCategory){move=candidate;break;}
             if(!move||move.attacks==null||move.attacks.Length==0)return;
+            if (item.weaponCategory == InventoryWeapon.WeaponCategory.Sword
+                && TryGetComponent(out swordSpirit) && swordSpirit.isActiveAndEnabled
+                && !(relics && (relics.Has(RelicEffect.SwordSpin, item.weaponCategory)
+                    || relics.Has(RelicEffect.SwordFinisherSurge, item.weaponCategory))))
+            {
+                if (!spiritSwordMoveset) spiritSwordMoveset = Resources.Load<BasicWeaponMoveset>("VFX/SpiritSwordMoveset");
+                if (spiritSwordMoveset) move = spiritSwordMoveset;
+            }
+            spiritBow = item.weaponCategory == InventoryWeapon.WeaponCategory.Bow
+                && TryGetComponent(out swordSpirit) && swordSpirit.isActiveAndEnabled;
             Begin(0);
             if(item&&item.weaponCategory==InventoryWeapon.WeaponCategory.Bow){charging=true;chargeStarted=Time.time;shotCharge=0;chargeSound=GameAudio.Play("BowCharge",transform.position,.55f,GameAudio.WeaponPitch(item),follow:transform);}
+            if (spiritBow && charging) UpdateChargeVisual();
         }
         public void ReleaseAttack()
         {
@@ -123,6 +177,14 @@ namespace DogLife
             if(Interrupted||inventory.EquippedWeapon!=item){Cancel();return;}
             shotCharge=ChargeAmount;charging=false;chargeSound.Stop();
             weapons.RefreshAimDirection();direction=weapons.AimDirection;if(motor)motor.FaceForAttack(direction);
+            if (spiritBow)
+            {
+                UpdateChargeVisual();
+                GameAudio.WeaponAttack(item, 0, transform.position);
+                Strike();
+                EndAttack(true);
+                return;
+            }
             // 분리된 발사 클립은 처음부터 재생하고 해당 클립의 타격 시간에 화살을 발사합니다.
             float releaseOffset=move.bowDrawClip?0:move.attacks[0].length*.45f;
             started=Time.time-releaseOffset/AttackSpeed;endsAt=started+move.attacks[0].length/AttackSpeed;
@@ -141,6 +203,12 @@ namespace DogLife
             direction=weapons.AimDirection;
             if(motor)motor.FaceForAttack(direction);
             step=index;queued=false;queuedUntil=0;struck=false;secondStruck=false;thrustCount=0;started=Time.time;endsAt=started+move.attacks[index].length/AttackSpeed;
+            if (GuidedSword)
+            {
+                float reach = (item.rangeDefined ? item.meleeRange : move.reach) * BoneWeaponVfx.SizeFor(item);
+                endsAt = started + SwordCutSeconds * (DoubleCut ? 2f : 1f) + SwordRecoverySeconds;
+                swordSpirit.PrepareSword(reach, step, 0f);
+            }
             nextWhirlwind=0;
             whirlwindLooping=false;whirlwindRecovering=false;
             if(Whirlwind){relicEffects.BeginWhirlwind();whirlwindStarts=started+(move.axeWhirlwindEnter?move.axeWhirlwindEnter.length:move.strikeTimes[index]/AttackSpeed);whirlwindEnds=whirlwindStarts+whirlwindDuration+Mathf.Max(0,relics.Level(RelicEffect.AxeWhirlwind)-1);endsAt=whirlwindEnds+(move.axeWhirlwindExit?move.axeWhirlwindExit.length:0);}
@@ -149,7 +217,7 @@ namespace DogLife
             // Animator 전체 속도가 아니라 공격 상태의 배율만 변경합니다.
             animator.SetFloat(AttackSpeedParameter,AttackSpeed);
             // 첫 두 공격의 준비 구간에서만 접근하고, 타격·대시·취소 시에는 즉시 해제합니다.
-            if(motor)motor.BeginMeleeApproach(item,index,item.rangeDefined?item.meleeRange:move.reach,direction,move.strikeTimes[index]/AttackSpeed);
+            if(motor && !GuidedSword && !spiritBow)motor.BeginMeleeApproach(item,index,item.rangeDefined?item.meleeRange:move.reach,direction,move.strikeTimes[index]/AttackSpeed);
             if(motor&&LocksMovement)motor.StopForAttack();
             upperBodyAttack=UsesUpperBody;
             int layer=upperBodyAttack?animator.GetLayerIndex(DaggerLayer):0;
@@ -163,6 +231,12 @@ namespace DogLife
             var openingClip=item.weaponCategory==InventoryWeapon.WeaponCategory.Bow&&move.bowDrawClip?move.bowDrawClip:move.attacks[index];
             if(Whirlwind&&move.axeWhirlwindEnter)openingClip=move.axeWhirlwindEnter;
             animator.CrossFadeInFixedTime((upperBodyAttack?DaggerLayer:"Base Layer")+"."+openingClip.name,.09f/AttackSpeed,layer,0);
+            if (GuidedSword)
+            {
+                struck = true;
+                GameAudio.WeaponAttack(item, PresentationStep, transform.position);
+                Strike();
+            }
         }
         void Update()
         {
@@ -177,6 +251,22 @@ namespace DogLife
             if(upperLayer>=0&&!upperBodyAttack)animator.SetLayerWeight(upperLayer,Mathf.MoveTowards(animator.GetLayerWeight(upperLayer),0,Time.deltaTime/.14f));
             if(step<0)return;
             if(Interrupted||inventory.EquippedWeapon!=item){Cancel();return;}
+            if (GuidedSword)
+            {
+                if (DoubleCut && !secondStruck && Time.time >= started + SwordCutSeconds)
+                {
+                    secondStruck = true;
+                    endsAt = Time.time + SwordCutSeconds + SwordRecoverySeconds;
+                    GameAudio.WeaponAttack(item, PresentationStep, transform.position);
+                    Strike();
+                }
+                if (Time.time >= endsAt)
+                {
+                    if (queued) Begin(FinishingStep ? 0 : step + 1);
+                    else if (FinishingStep || Time.time > endsAt + SwordLinkGrace) EndAttack(true);
+                }
+                return;
+            }
             if(!LocksFacing)
             {
                 weapons.RefreshAimDirection();direction=weapons.AimDirection;
@@ -202,7 +292,7 @@ namespace DogLife
                     nextWhirlwind=Time.time+Mathf.Max(.05f,whirlwindInterval)/AttackSpeed;
                     var origin=GetComponent<CapsuleCollider>().bounds.center;
                     relicEffects.Whirlwind(item,move,origin,direction,(item.rangeDefined?item.meleeRange:move.reach)*BoneWeaponVfx.SizeFor(item),whirlwindTickPower*MeleeFinishBonus*KarmaDamageMultiplier,Color.cyan);
-                    weapons.NotifyRelicAttack();GameAudio.WeaponAttack(item,step,transform.position);
+                    weapons.NotifyRelicAttack();GameAudio.WeaponAttack(item,PresentationStep,transform.position);
                 }
                 return;
             }
@@ -216,8 +306,21 @@ namespace DogLife
             if(!secondStruck&&move.secondaryStrikeTimes!=null&&step<move.secondaryStrikeTimes.Length&&move.secondaryStrikeTimes[step]>0&&AttackElapsed>=move.secondaryStrikeTimes[step]){secondStruck=true;Strike();}
             if(queued&&Time.time>queuedUntil)queued=false;
             if(queued&&!SingleAttack&&Time.time>=ComboLinkTime){Begin(step+1);return;}
-            if(Time.time>endsAt+ComboGrace)Cancel();
+            if(Time.time>endsAt+ComboGrace)EndAttack(true);
         }
+        internal void GetFollowingSwordCut(out int next, out bool second, out float untilHit)
+        {
+            second = !secondStruck && DoubleCut;
+            if (second)
+            {
+                next = step;
+                untilHit = Mathf.Max(0f, started + SwordCutSeconds - Time.time);
+                return;
+            }
+            next = step + 1 < move.attacks.Length ? step + 1 : -1;
+            untilHit = next < 0 ? 0f : Mathf.Max(0f, endsAt - Time.time) + .17f;
+        }
+
         void Strike()
         {
             if(motor)motor.CancelMeleeApproach();
@@ -236,11 +339,13 @@ namespace DogLife
             {
                 bool boomerang=item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang;
                 if(boomerang&&activeBoomerang)return;
-                if(!boomerang&&weapons.GetWeaponSocket(item))origin=weapons.GetWeaponSocket(item).position;
+                if (spiritBow && floatingBow) origin = floatingBow.ArrowOrigin;
+                else if(!boomerang&&weapons.GetWeaponSocket(item))origin=weapons.GetWeaponSocket(item).position;
                 if(boomerang&&inventory.EquippedVisual)origin=inventory.EquippedVisual.GetComponentInChildren<Renderer>().bounds.center;
                 origin=weapons.SafeLaunchOrigin(origin);
                 var shotDirection=weapons.GetProjectileDirection(origin);
                 if(motor)motor.FaceForAttack(shotDirection);
+                StrikePerformed?.Invoke(shotDirection, 0f);
                 var shotFeedback=new BoneWeaponProjectile.ShotFeedback();
                 var projectile=BoneWeaponProjectile.Launch(origin,shotDirection,transform,item,move,color,reach,boomerang?0:shotCharge,KarmaDamageMultiplier,shotFeedback);
                 if(boomerang){activeBoomerang=projectile;inventory.SetHeldVisible(false);projectile.Returned+=()=>{if(inventory)inventory.SetHeldVisible(true);};}
@@ -257,6 +362,7 @@ namespace DogLife
             }
             else
             {
+                StrikePerformed?.Invoke(direction, reach * BoneWeaponVfx.SizeFor(item));
                 bool thrust=(item.weaponCategory==InventoryWeapon.WeaponCategory.Spear&&step==2)||item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger;
                 if(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger)
                     origin.y=weapons.ThrustHeight(origin,direction,reach*BoneWeaponVfx.SizeFor(item)*(step==2?1.35f:1));
@@ -264,6 +370,7 @@ namespace DogLife
                 if(item.weaponCategory==InventoryWeapon.WeaponCategory.Spear&&step==2)
                     power=move.spearFlurryDamageMultiplier;
                 var surface=item.strikeAccentPrefab&&item.strikeAccentPrefab.surfaceMaterial?item.strikeAccentPrefab.surfaceMaterial:move.effectMaterial;
+                if (GuidedSword) power = step == 2 ? .45f : FinishingStep ? 1f : .70f;
                 float relicPower=power*MeleeFinishBonus*KarmaDamageMultiplier;
                 if(relicEffects.ReplaceStrike(item,move,step,origin,direction,reach*BoneWeaponVfx.SizeFor(item),relicPower,color)){weapons.NotifyRelicAttack();return;}
                 BoneWeaponVfx effect;
@@ -271,17 +378,26 @@ namespace DogLife
                 try
                 {
                     BoneWeaponVfx.HideLegacyVisuals=UsesSynthesizedComboVfx;
-                    effect=BoneWeaponVfx.Strike(origin,direction,reach,item.weaponCategory,step,color,surface,BoneWeaponVfx.SizeFor(item),secondStruck);
+                    float scale = BoneWeaponVfx.SizeFor(item);
+                    if (GuidedSword)
+                    {
+                        var cut = swordSpirit.Cut(direction, reach * scale, step, secondStruck);
+                        effect = BoneWeaponVfx.SwordArc(cut.Sample(), color, surface, scale, FinishingStep, AttackSpeed);
+                    }
+                    else effect=BoneWeaponVfx.Strike(origin,direction,reach,item.weaponCategory,step,color,surface,scale,secondStruck);
                 }
                 finally{BoneWeaponVfx.HideLegacyVisuals=previousVisibility;}
-                if(UsesSynthesizedComboVfx)
-                    Instantiate(synthesizedComboVfx).Initialize(effect.HitShape,effect.ImpactShape,origin,direction,color,item.weaponCategory,step,thrustCount);
-                if(synthesizedSurroundVfx&&item.weaponForm==InventoryWeapon.WeaponForm.Synthesized)
-                    Instantiate(synthesizedSurroundVfx).InitializeSurround(effect.HitShape,effect.ImpactShape,origin,direction,item.weaponCategory,step,thrustCount);
-                if(!UsesSynthesizedComboVfx&&item.strikeAccentPrefab)
+                if (!PlayerSpiritVisual.TryDrawSword(this, item, effect.HitShape, PresentationStep, GuidedSword))
                 {
-                    Instantiate(item.strikeAccentPrefab).Initialize(effect.HitShape,color);
-                    if(effect.ImpactShape)Instantiate(item.strikeAccentPrefab).Initialize(effect.ImpactShape,color);
+                    if(UsesSynthesizedComboVfx)
+                        Instantiate(synthesizedComboVfx).Initialize(effect.HitShape,effect.ImpactShape,origin,direction,color,item.weaponCategory,step,thrustCount);
+                    if(synthesizedSurroundVfx&&item.weaponForm==InventoryWeapon.WeaponForm.Synthesized)
+                        Instantiate(synthesizedSurroundVfx).InitializeSurround(effect.HitShape,effect.ImpactShape,origin,direction,item.weaponCategory,step,thrustCount);
+                    if(!UsesSynthesizedComboVfx&&item.strikeAccentPrefab)
+                    {
+                        Instantiate(item.strikeAccentPrefab).Initialize(effect.HitShape,color);
+                        if(effect.ImpactShape)Instantiate(item.strikeAccentPrefab).Initialize(effect.ImpactShape,color);
+                    }
                 }
                 weapons.ApplyVisibleMelee(item,origin,effect.HitShape,!thrust,power,effect.ImpactShape);
                 relicEffects.AfterStrike(item,move,step,origin,direction,reach*BoneWeaponVfx.SizeFor(item),relicPower,color,weapons.LastMeleeHit);
@@ -293,16 +409,23 @@ namespace DogLife
             if(flurry)
             {
                 while(thrustSounds<spearFinisherThreshold&&AttackElapsed>=Mathf.Max(0,move.strikeTimes[step]+thrustSounds*spearThrustInterval-lead))
-                { thrustSounds++;GameAudio.WeaponAttack(item,step,transform.position); }
+                { thrustSounds++;GameAudio.WeaponAttack(item,PresentationStep,transform.position); }
             }
             else if(!attackSoundPlayed&&AttackElapsed>=Mathf.Max(0,move.strikeTimes[step]-lead))
-            { attackSoundPlayed=true;GameAudio.WeaponAttack(item,step,transform.position); }
+            { attackSoundPlayed=true;GameAudio.WeaponAttack(item,PresentationStep,transform.position); }
             if(!secondarySoundPlayed&&move.secondaryStrikeTimes!=null&&step<move.secondaryStrikeTimes.Length&&move.secondaryStrikeTimes[step]>0&&AttackElapsed>=Mathf.Max(0,move.secondaryStrikeTimes[step]-lead))
-            { secondarySoundPlayed=true;GameAudio.WeaponAttack(item,step,transform.position); }
+            { secondarySoundPlayed=true;GameAudio.WeaponAttack(item,PresentationStep,transform.position); }
         }
-        public void Cancel()
+        public void Cancel() => EndAttack(false);
+
+        void EndAttack(bool completed)
         {
             if(motor)motor.CancelMeleeApproach();
+            if (GuidedSword && swordSpirit)
+            {
+                if (completed) swordSpirit.ReleaseSword();
+                else swordSpirit.StowSword();
+            }
             chargeSound.Stop();
             bool restoreBowFacing=move&&move.bowDrawClip&&item&&item.weaponCategory==InventoryWeapon.WeaponCategory.Bow;
             facingLockedUntil=0;
@@ -310,7 +433,7 @@ namespace DogLife
             if(animator&&animator.isInitialized)animator.SetFloat(AttackSpeedParameter,1f);
             var bow=inventory&&inventory.EquippedVisual?inventory.EquippedVisual.GetComponent<EquippedBowString>():null;
             if(bow)bow.Draw=0;
-            charging=false;ClearChargeVisual();
+            charging=false;ClearChargeVisual();spiritBow=false;
             bool active=step>=0,wasUpper=upperBodyAttack;step=-1;queued=false;item=null;move=null;upperBodyAttack=false;
             if(restoreBowFacing&&motor)motor.FaceForAttack(motor.Facing);
             if(active&&!wasUpper&&animator&&animator.isInitialized&&animator.isActiveAndEnabled)animator.CrossFadeInFixedTime("Base Layer.Locomotion",.12f,0);
@@ -324,12 +447,23 @@ namespace DogLife
         }
         void ClearChargeVisual()
         {
+            if (floatingBow) floatingBow.gameObject.SetActive(false);
             if(chargeArrow)Destroy(chargeArrow.gameObject);chargeArrow=null;
             if(chargeEffect)Destroy(chargeEffect.gameObject);chargeEffect=null;
             if(chargeSurround)Destroy(chargeSurround.gameObject);chargeSurround=null;nextChargeSurround=0;
         }
         void UpdateChargeVisual()
         {
+            if (spiritBow)
+            {
+                if (!floatingBow) floatingBow = SpiritFloatingBow.Create(transform, move.bowFlightVisual, swordSpirit);
+                if (floatingBow)
+                {
+                    floatingBow.gameObject.SetActive(true);
+                    floatingBow.Draw(weapons, swordSpirit.SwordCentre, ChargeAmount);
+                    return;
+                }
+            }
             if(!chargeArrow){var go=new GameObject("Charged bone arrow");chargeArrow=go.AddComponent<LineRenderer>();chargeArrow.sharedMaterial=move.bowChargeMaterial?move.bowChargeMaterial:move.effectMaterial;chargeArrow.positionCount=5;}
             var pos=weapons.SafeLaunchOrigin(weapons.GetWeaponSocket(item).position);
             var shotDirection=weapons.GetProjectileDirection(pos);var right=Vector3.Cross(Vector3.up,shotDirection).normalized;

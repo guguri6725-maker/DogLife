@@ -21,6 +21,7 @@ namespace DogLife
         public bool Grounded { get; private set; }
         public bool Crouching { get; private set; }
         public bool IsDashing => Time.time < dashUntil;
+        public Vector3 DashDirection => dashDirection;
         // 짧은 대쉬도 튜토리얼에서 프레임 간 누락 없이 확인합니다.
         public event System.Action Dashed;
         public bool IsDashInvulnerable => isActiveAndEnabled && Time.time < dashInvulnerableUntil;

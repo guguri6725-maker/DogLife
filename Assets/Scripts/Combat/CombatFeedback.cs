@@ -7,6 +7,8 @@ namespace DogLife
     [DefaultExecutionOrder(15000)]
     public sealed class CombatFeedback : MonoBehaviour
     {
+        public event System.Action<Vector3, Vector3> OutgoingContact;
+
         [SerializeField,Range(0,.12f)] private float normalStop=.04f;
         [SerializeField,Range(0,.15f)] private float heavyStop=.08f;
         [SerializeField,Range(0,30)] private float recoilAngle=13;
@@ -142,6 +144,7 @@ namespace DogLife
                 // 소환 공격과 연속 공격은 피해 처리와 화면 연출을 개별적으로 선택합니다.
                 if(cameraFeedback&&playerCamera)playerCamera.WeaponContact(attacker,power);
                 var playerFeedback=attacker.GetComponent<CombatFeedback>();
+                if (playerFeedback) playerFeedback.OutgoingContact?.Invoke(contact, direction);
                 if(hitSlow&&playerFeedback)playerFeedback.StartHitSlow(power,rangedHit,boomerangHit,lightMeleeHit,bowHit);
             }
             var targetFeedback=target.GetComponent<CombatFeedback>();

@@ -160,6 +160,7 @@ namespace DogLife
         static Color WeaponTint(InventoryWeapon item)=>item.boneOrigin==InventoryWeapon.BoneOrigin.Humanoid?new Color(1,.12f,.18f,.85f):new Color(.12f,.55f,1,.85f);
         void Decorate(InventoryWeapon item,BoneWeaponVfx shape,Vector3 origin,Vector3 forward,int step)
         {
+            if (PlayerSpiritVisual.TryDrawSword(this, item, shape.HitShape, step)) return;
             var combat=GetComponent<BasicWeaponCombat>();
             if(combat&&combat.synthesizedComboVfx)Instantiate(combat.synthesizedComboVfx).Initialize(shape.HitShape,shape.ImpactShape,origin,forward,WeaponTint(item),item.weaponCategory,step,0);
             if(combat&&combat.synthesizedSurroundVfx&&item.weaponForm==InventoryWeapon.WeaponForm.Synthesized)

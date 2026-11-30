@@ -63,7 +63,7 @@ namespace DogLife
                     &&obstruction.collider.GetComponentInParent<CombatHealth>()!=target)continue;
                 meleeDamaged.Add(target);
                 Color tint=equipped.boneOrigin==InventoryWeapon.BoneOrigin.Humanoid?new Color(.8f,.24f,.3f,1):new Color(.5f,.85f,1,1);
-                float feedbackPower=attackCombo&&attackCombo.ComboStep==3&&equipped.weaponCategory!=InventoryWeapon.WeaponCategory.Spear?Mathf.Max(1.5f,power):power;
+                float feedbackPower=attackCombo&&attackCombo.MeleeFinisher&&equipped.weaponCategory!=InventoryWeapon.WeaponCategory.Spear?Mathf.Max(1.5f,power):power;
                 bool finisher=attackCombo&&attackCombo.MeleeFinisher;
                 float relicBonus=relics?relics.DamageMultiplier(equipped.weaponCategory,equipped.weaponForm==InventoryWeapon.WeaponForm.Synthesized,finisher,DarkFactor):1f;
                 // 일반형·합성형 모두 공통 적중 효과를 한 번만 재생합니다.
