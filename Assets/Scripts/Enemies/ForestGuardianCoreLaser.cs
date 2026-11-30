@@ -9,6 +9,7 @@ namespace DogLife
         public enum Phase { Idle, Opening, Charging, Firing, Exposed, Closing }
         public Animator animator;
         public ForestGuardianTargetSlam slam;
+        public ForestGuardianCharge charge;
         public Transform player, body, core;
         public Renderer coreRenderer;
         public Collider weakspot;
@@ -30,6 +31,9 @@ namespace DogLife
         public Vector3 BeamEnd { get; private set; }
         public Vector3 BeamDirection => direction;
         public float PhaseTime => elapsed;
+        public bool ReadyForOtherPattern => !Active && Time.time >= lastPatternEnd + 2 && Time.time >= suspendedUntil;
+        float suspendedUntil;
+        public void SuspendUntil(float until) { suspendedUntil = Mathf.Max(suspendedUntil, until); }
         float elapsed, nextDamage, lastPatternEnd, animatorSpeed;
         float bodyYaw;
         int completedAtLastLaser;
@@ -61,6 +65,7 @@ namespace DogLife
         public bool TryBegin()
         {
             if (Active || !player || !core || !body || !animator || !slam || slam.IsAttacking
+                || (charge && charge.Active) || Time.time < suspendedUntil
                 || (health && health.Dead) || (playerHealth && playerHealth.Dead)) return false;
             for (int i = 0; i < 12; i++) if (!limbBones[i]) return false;
             poseBones = body.GetComponentsInChildren<Transform>();
@@ -88,6 +93,7 @@ namespace DogLife
             { if (Active) Finish(); return; }
             if (!Active)
             {
+                if ((charge && charge.Active) || Time.time < suspendedUntil) return;
                 // 근거리 내려찍기 두 번 후 연결하며, 멀리 머무는 플레이어에게도 주기적으로 사용합니다.
                 if (slam && !slam.IsAttacking && Time.time - lastPatternEnd > 2
                     && Vector3.Distance(player.position, transform.position) < range

@@ -24,7 +24,7 @@ namespace DogLife
         }
 
         // 테스트와 실제 애니메이션이 동일한 접지 처리를 사용합니다.
-        public void Land(int index)
+        public void Land(int index, bool playAudio = true)
         {
             if (index < 0 || index > 3 || Time.time - lastContact[index] < .5f) return;
             Transform foot = Foot(index);
@@ -40,9 +40,9 @@ namespace DogLife
                 scrapeUntil[index] = Time.time + .65f;
                 nextScrape[index] = Time.time + .2f;
             }
-            GameAudio.Play("Golem_Footstep", point, front ? .48f : .2f,
+            if (playAudio) GameAudio.Play("Golem_Footstep", point, front ? .48f : .2f,
                 Random.Range(.68f, .76f), minimumInterval: .12f, spatialRange: 24);
-            if (front) GameAudio.Play("Scarecrow_Footstep", point, .17f, .75f,
+            if (front && playAudio) GameAudio.Play("Scarecrow_Footstep", point, .17f, .75f,
                 minimumInterval: .15f, spatialRange: 16);
             if (!front) return;
             if (!playerCamera || !playerCamera.isActiveAndEnabled)
@@ -61,6 +61,16 @@ namespace DogLife
             }
             else if (distance < shakeDistance)
                 playerCamera.AddImpactShake(nearShake * (1 - distance / shakeDistance), .16f);
+        }
+
+        // 돌진 제동은 새 입자를 만들지 않고 기존 흙먼지와 돌조각을 재사용합니다.
+        public void Drag(int index)
+        {
+            if (index < 0 || index > 1 || Time.time < nextScrape[index]) return;
+            nextScrape[index] = Time.time + .12f;
+            Vector3 point;
+            if (!Foot(index) || !Ground(Foot(index), out point)) return;
+            Emit(dust, point, 9, 3); Emit(stones, point, 2, 1);
         }
 
         void LateUpdate()

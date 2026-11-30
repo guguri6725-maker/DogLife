@@ -10,6 +10,7 @@ namespace DogLife
         public Transform player, upperArm, lowerArm, hand;
         public ForestGuardianFootfall footfall;
         public ForestGuardianCoreLaser coreLaser;
+        public ForestGuardianCharge charge;
         public int CompletedAttacks { get; private set; }
         public Vector3 authoredContact = new Vector3(1.48f, .48f, 1.055f);
         public float handGroundOffset = .38f;
@@ -18,7 +19,7 @@ namespace DogLife
         public float lockTime = 1.1f;
         public bool IsAttacking { get; private set; }
         public Vector3 AimPoint { get; private set; }
-        public bool CanStagger => (!coreLaser || !coreLaser.Active) && (!IsAttacking || elapsed >= 2.2f);
+        public bool CanStagger => (!coreLaser || !coreLaser.Active) && (!charge || !charge.Active) && (!IsAttacking || elapsed >= 2.2f);
         float suspendedUntil;
         public void SuspendUntil(float until) { suspendedUntil = Mathf.Max(suspendedUntil, until); }
         float upperLength, lowerLength, nextAttack, elapsed;
@@ -59,6 +60,7 @@ namespace DogLife
         {
             if (!player || !animator) return;
             if (coreLaser && coreLaser.Active) return;
+            if (charge && charge.Active) return;
             if (Time.time < suspendedUntil) return;
             if (IsAttacking)
             {

@@ -105,7 +105,7 @@ namespace DogLife
             {
                 hitBase = hitBone.localRotation;
                 float envelope = Mathf.Sin(Mathf.PI * Mathf.Sqrt(t)) * (1 - t);
-                float resistance = attack && attack.IsAttacking ? .25f : 1;
+                float resistance = attack && (attack.IsAttacking || (attack.charge && attack.charge.Active)) ? .25f : 1;
                 hitBone.localRotation = Quaternion.AngleAxis(4 * power * envelope * resistance, axis) * hitBase;
                 hitApplied = true;
             }
