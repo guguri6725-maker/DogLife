@@ -111,3 +111,7 @@ ArtSource/**/Backup/
 
 # OptiX denoiser cache (regenerated locally by GPU-accelerated renders)
 optix7cache.db
+
+# Raw VARCO3D modeling work-in-progress (multi-GB .blend/.fbx iterations, several
+# exceed GitHub's 100MB hard limit) — export finished assets into Assets/ instead
+/Design/
