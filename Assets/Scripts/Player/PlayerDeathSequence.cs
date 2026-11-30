@@ -39,7 +39,19 @@ namespace DogLife
             }
             CombatFeedback.CancelGlobalHitSlow();
             Time.timeScale=0;
-            if(animator&&clip)
+            var shiba=GetComponent<ShibaParticleAnimation>();
+            if(shiba&&shiba.isActiveAndEnabled)
+            {
+                // 게임 시간을 멈춘 상태에서도 시바견 사망 동작은 끝까지 한 번 재생합니다.
+                shiba.BeginDeath();
+                for(float time=0;time<shiba.DeathDuration;time+=Time.unscaledDeltaTime)
+                {
+                    if(time>=shiba.DeathDuration*deathSoundMoment)PlayDeathSound();
+                    transform.position=Vector3.Lerp(start,grounded,Mathf.SmoothStep(0,1,time/.45f));
+                    yield return null;
+                }
+            }
+            else if(animator&&clip)
             {
                 var bones=animator.GetComponentsInChildren<Transform>();
                 var rotations=new Quaternion[bones.Length];var positions=new Vector3[bones.Length];

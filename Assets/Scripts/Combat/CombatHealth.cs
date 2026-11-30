@@ -83,6 +83,9 @@ namespace DogLife
             if(awaitingFinalHit)amount=Mathf.Max(amount,Current);
             // 플레이어는 공격 종류와 관계없이 유효한 피격 한 번에 하트 한 칸을 잃습니다.
             if (player && !useFullPlayerDamage) amount = 1;
+            // 열린 코어를 직접 맞힌 한 번의 피해만 증폭합니다. 몸통과 중복 적용하지 않습니다.
+            if (contact.HasValue && TryGetComponent<ForestGuardianCoreLaser>(out var guardian)
+                && guardian.IsWeakspot(contact.Value)) { amount *= guardian.weakspotMultiplier; emphasized = true; }
             float beforeDamage=Current;
             Current = Mathf.Max(Mathf.Min(minimumHealth, Current), Current - amount);
             if (Current < beforeDamage) Damaged?.Invoke(beforeDamage - Current);

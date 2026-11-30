@@ -95,7 +95,11 @@ namespace DogLife
             {
                 // 장식 프리팹은 피해 판정과 별도로 비행을 표현합니다.
                 p.visual.enabled=false;trail.enabled=false;
-                p.bowVisual=Instantiate(move.bowFlightVisual,go.transform,false);
+                // 장전 중에 보이던 정령 화살을 발사 후에도 동일하게 사용합니다.
+                var spiritVisual = owner.GetComponent<PlayerSpiritVisual>();
+                var flightPrefab = p.spiritGrain && spiritVisual && spiritVisual.ArrowVisual
+                    ? spiritVisual.ArrowVisual : move.bowFlightVisual;
+                p.bowVisual=Instantiate(flightPrefab,go.transform,false);
                 if (p.spiritGrain) p.bowVisual.StyleSpirit(p.spiritGrain, charge, true);
                 else p.bowVisual.Initialize(item.boneOrigin==InventoryWeapon.BoneOrigin.Humanoid,synthesized,charge);
                 if(!p.spiritGrain&&p.fullyCharged&&p.relics&&p.relics.Level(RelicEffect.BowSplitShot)==3){

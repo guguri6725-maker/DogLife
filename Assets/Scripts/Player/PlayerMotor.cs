@@ -2,16 +2,18 @@ using UnityEngine;
 namespace DogLife
 {
     [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
-    // 카메라 기준 3D 이동, 점프, 웅크리기와 대시를 처리합니다.
+    // 카메라 기준 3D 걷기, 달리기, 웅크리기와 대시를 처리합니다.
     public sealed partial class PlayerMotor : MonoBehaviour
     {
-        public float moveSpeed = 4, jumpSpeed = 8, dashSpeed = 12;
+        public float moveSpeed = 4, dashSpeed = 12;
+        [Range(.1f, 1f), Tooltip("달리기 속도 대비 기본 걷기 속도 비율")]
+        public float walkSpeedMultiplier = .5f;
+        public bool SprintHeld { get; set; }
+        public bool IsSprinting => SprintHeld && !Crouching && !IsDashing && !IsKnockedBack && !AttackMovementLocked && MoveInput.sqrMagnitude > .01f;
         public float dashDuration = .22f, dashCooldown = 5;
         // 이동 시간과 독립적으로 대시 시작부터 피해를 막는 시간을 설정합니다.
         [Min(0), Tooltip("대시 시작부터 무적이 유지되는 시간(초). 0이면 대시 무적을 사용하지 않습니다.")]
         public float dashInvulnerabilityDuration = .22f;
-        // 상승 중 점프 키를 놓으면 남은 상승 속도를 줄입니다. 작을수록 짧은 점프가 낮아집니다.
-        [Range(.1f, 1f)] public float jumpReleaseMultiplier = .45f;
         public LayerMask groundMask = 1 << 8;
         public Transform visualRoot, movementCamera;
         public float visualYawOffset = -90;
@@ -19,6 +21,7 @@ namespace DogLife
         [System.NonSerialized] public bool directionalLocomotion;
         public Vector2 MoveInput { get; set; }
         public bool Grounded { get; private set; }
+        public Vector3 GroundNormal { get; private set; } = Vector3.up;
         public bool Crouching { get; private set; }
         public bool IsDashing => Time.time < dashUntil;
         public Vector3 DashDirection => dashDirection;
@@ -41,11 +44,14 @@ namespace DogLife
         bool AttackPostureLocked => attackCombo && attackCombo.LocksPosture;
         public bool AttackMovementLocked => attackCombo && attackCombo.LocksMovement;
         CapsuleCollider capsule;
-        const float GroundNormalY = .55f;
+        [Header("경사와 낮은 턱")]
+        [Range(10, 79), Tooltip("이 각도보다 가파른 면은 벽처럼 취급합니다.")] public float maximumSlopeAngle = 75;
+        [Range(0, .5f), Tooltip("점프 없이 밟고 올라갈 수 있는 턱 높이")] public float maximumStepHeight = .3f;
+        float GroundNormalY => Mathf.Cos(maximumSlopeAngle * Mathf.Deg2Rad);
         readonly System.Collections.Generic.List<Vector3> wallNormals = new System.Collections.Generic.List<Vector3>();
-        float dashUntil, nextDash, jumpBuffer, lastGrounded = -10, standingHeight;
+        float dashUntil, nextDash, standingHeight;
         float dashInvulnerableUntil;
-        bool jumpHeld, jumping, jumpReleased, suppressCrouchUntilRelease;
+        bool suppressCrouchUntilRelease;
         Vector3 knockbackVelocity;
         float knockbackUntil, knockbackDuration;
         public bool IsKnockedBack => Time.time < knockbackUntil;
@@ -79,33 +85,28 @@ namespace DogLife
         }
         void Update() {
             if (!waterMovement) waterMovement = GetComponent<PlayerWaterMovement>();
-            if (SkillWindow.BlocksGameplayInput) { MoveInput = Vector2.zero; ReleaseJump(); return; }
+            if (SkillWindow.BlocksGameplayInput) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
             if (!readInput) return;
-            if (Cursor.lockState != CursorLockMode.Locked) { MoveInput = Vector2.zero; ReleaseJump(); return; }
+            if (Cursor.lockState != CursorLockMode.Locked) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
             MoveInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             // 도끼처럼 이동이 잠긴 공격도 뒤로 입력하면 접근 보정부터 취소합니다.
             if(approachCollider&&Vector3.Dot(MoveDirection,approachDirection)<-.05f)CancelMeleeApproach();
             bool crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
             if (!crouchHeld) suppressCrouchUntilRelease = false;
-            // Shift와 마우스 우클릭은 같은 대시 조건과 쿨타임을 사용합니다.
-            if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetMouseButtonDown(1)) RequestDash();
+            // Shift는 누르는 동안 달리기, Space와 우클릭은 기존 대시를 사용합니다.
+            SprintHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(1)) RequestDash();
             if (AttackMovementLocked) { MoveInput = Vector2.zero; ClearJumpInput(); return; }
             SetCrouching(crouchHeld && !suppressCrouchUntilRelease);
-            if (waterMovement && waterMovement.Submerged) waterMovement.AscendHeld = Input.GetKey(KeyCode.Space);
-            else if (Input.GetKeyDown(KeyCode.Space)) RequestJump();
-            if (!Input.GetKey(KeyCode.Space)) ReleaseJump();
+            // 수중에서도 Space를 대시로 통일하며 자동 부력은 물 이동 컴포넌트가 처리합니다.
+            if (waterMovement) waterMovement.AscendHeld = false;
         }
-        public void RequestJump() {
-            if (waterMovement && waterMovement.Submerged) { waterMovement.AscendHeld = true; return; }
-            if (IsKnockedBack || AttackPostureLocked || !StandForAction()) return;
-            CancelMeleeApproach();
-            jumpHeld = true; jumpBuffer = Time.time + .12f;
-        }
-        // 물리 프레임 전에 짧게 눌렀다 놓아도 점프 예약은 유지합니다.
-        public void ReleaseJump() { jumpHeld = false; if(waterMovement)waterMovement.AscendHeld=false; }
+        // 기존 진단 스크립트 호출 호환용입니다. 게임에서 점프는 더 이상 발생하지 않습니다.
+        public void RequestJump() { }
+        public void ReleaseJump() { if(waterMovement)waterMovement.AscendHeld=false; }
         public bool RequestDash() {
             var health=GetComponent<CombatHealth>();
-            if (!isActiveAndEnabled || SkillWindow.BlocksGameplayInput || (health&&health.Dead) || IsKnockedBack) return false;
+            if (!isActiveAndEnabled || SkillWindow.BlocksGameplayInput || (health&&health.Dead) || IsKnockedBack || IsMantling) return false;
             // 대시는 현재 자세를 유지합니다. 앉기 키를 떼기 전까지 낮은 몸통과 자세로 이동합니다.
             if (Time.time < nextDash) return false;
             // 대시가 실제 발동할 때 타격 슬로만 해제합니다. 재발동 시각은 유지합니다.
@@ -127,7 +128,8 @@ namespace DogLife
             return true;
         }
         public void Face(Vector3 direction) {
-            if (attackCombo&&attackCombo.LocksFacing) return;
+            // 앞발을 짚은 동안 조준 입력이 바뀌어도 몸이 접촉점에서 비틀리지 않습니다.
+            if (IsMantling || attackCombo&&attackCombo.LocksFacing) return;
             FaceForAttack(direction);
         }
         // 타격 시점에는 전투 코드가 판정과 동일한 방향으로 맞춥니다.
@@ -198,11 +200,16 @@ namespace DogLife
                 !Physics.GetIgnoreCollision(capsule, candidate);
         }
         bool CheckGround(Vector3 origin) {
-            if (body.linearVelocity.y > .5f) return false;
+            // 경사 이동과 외부 넉백의 접지 여부를 지면 법선으로 확인합니다.
+            GroundNormal = Vector3.up;
             // 가까운 옆면이 먼저 검출되어도 그 아래의 평평한 지지면을 계속 확인합니다.
             foreach (var hit in Physics.SphereCastAll(origin, capsule.radius * .85f, Vector3.down,
                 .22f, groundMask.value | 1, QueryTriggerInteraction.Ignore))
-                if (hit.normal.y > GroundNormalY && IsGroundCollider(hit.collider)) return true;
+                if (hit.normal.y > GroundNormalY && IsGroundCollider(hit.collider) &&
+                    Vector3.Dot(body.linearVelocity, hit.normal) < .6f) {
+                    GroundNormal = hit.normal;
+                    return true;
+                }
             return false;
         }
         void FixedUpdate() {
@@ -210,8 +217,8 @@ namespace DogLife
             var b = capsule.bounds;
             var origin = new Vector3(b.center.x, b.min.y + capsule.radius + .08f, b.center.z);
             Grounded = CheckGround(origin);
-            if (Grounded) { lastGrounded = Time.time; jumping = false; }
-            var horizontal = IsDashing ? dashDirection * dashSpeed : MoveDirection * moveSpeed * (Crouching ? .5f : 1);
+            if(UpdateMantle())return;
+            var horizontal = IsDashing ? dashDirection * dashSpeed : MoveDirection * moveSpeed * (IsSprinting ? 1 : walkSpeedMultiplier) * (Crouching ? .5f : 1);
             if(!IsDashing){horizontal*=MovementSlowMultiplier;if(TryGetComponent<RelicCombatEffects>(out var relicEffects))horizontal*=relicEffects.MovementMultiplier;}
             if (TryGetComponent<BubbleDebuff>(out var bubbleDebuff))
                 horizontal *= IsDashing ? bubbleDebuff.RollMultiplier : bubbleDebuff.MoveMultiplier;
@@ -220,19 +227,13 @@ namespace DogLife
             if (AttackMovementLocked) horizontal = Vector3.zero;
             if(IsKnockedBack)horizontal=knockbackVelocity*Mathf.Clamp01((knockbackUntil-Time.time)/knockbackDuration);
             horizontal=ResolveMeleeApproach(horizontal);
+            float stepLift = ResolveStep(horizontal);
             horizontal = LimitWallMovement(horizontal);
             var velocity = new Vector3(horizontal.x, body.linearVelocity.y, horizontal.z);
-            if (!(waterMovement && waterMovement.Submerged) && !AttackPostureLocked && !Crouching && jumpBuffer > Time.time && Time.time - lastGrounded < .1f) {
-                GameAudio.Play("Jump",transform.position,.55f);
-                velocity.y = jumpSpeed; jumpBuffer = 0; lastGrounded = -10; Grounded = false;
-                jumping = true; jumpReleased = false;
-            }
-            // 직접 시작한 점프의 상승 중에 한 번만 감속합니다. 재입력으로 공중에서 높이를 늘릴 수 없습니다.
-            if (jumping && !jumpHeld && !jumpReleased) {
-                if (velocity.y > 0) velocity.y *= Mathf.Clamp(jumpReleaseMultiplier, .1f, 1f);
-                jumpReleased = true;
-            }
-            if (velocity.y <= 0) jumping = false;
+            // 완만한 경사는 접선 방향으로 이동하여 오르막의 감속과 내리막의 들뜸을 줄입니다.
+            if (Grounded && !IsKnockedBack && !(waterMovement && waterMovement.Submerged))
+                velocity = Vector3.ProjectOnPlane(horizontal, GroundNormal).normalized * horizontal.magnitude;
+            if (stepLift > 0) velocity.y = stepLift;
             if(waterMovement && waterMovement.Submerged) velocity=waterMovement.ResolveVelocity(velocity);
             body.linearVelocity = velocity;
             // 방향별 걷기는 조준 방향을 유지해야 옆걸음과 뒷걸음이 선택됩니다.
@@ -246,7 +247,7 @@ namespace DogLife
             dashUntil = 0; MoveInput = Vector2.zero; ClearJumpInput();
             if (body && !body.isKinematic) body.linearVelocity = new Vector3(0, body.linearVelocity.y, 0);
         }
-        void ClearJumpInput() { jumpHeld = jumping = jumpReleased = false; jumpBuffer = 0; lastGrounded = -10; }
+        void ClearJumpInput() { SprintHeld = false; stepExpires = 0; CancelMantle(); ReleaseJump(); }
         void OnDisable() { CancelMeleeApproach();dashInvulnerableUntil=0;movementSlowUntil=0;knockbackUntil=0;wallNormals.Clear(); MoveInput = Vector2.zero; ClearJumpInput(); }
     }
 }

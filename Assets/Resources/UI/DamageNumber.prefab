@@ -68,7 +68,7 @@ MonoBehaviour:
       m_Calls: []
   m_FontData:
     m_Font: {fileID: 12800000, guid: cc93ba9708b931c48acbc8d7ad1b00f8, type: 3}
-    m_FontSize: 32
+    m_FontSize: 38
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 10
@@ -92,8 +92,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Outline
-  m_EffectColor: {r: 0.1, g: 0.065, b: 0.035, a: 0.95}
-  m_EffectDistance: {x: 1.5, y: -1.5}
+  m_EffectColor: {r: 0.045, g: 0.035, b: 0.025, a: 1}
+  m_EffectDistance: {x: 2, y: -2}
   m_UseGraphicAlpha: 1
 --- !u!1 &5840840002631140451
 GameObject:
@@ -195,8 +195,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DogLife.DamageNumber
   label: {fileID: 1732112620112983560}
   canvasRect: {fileID: 8623818621111627578}
-  normalColor: {r: 1, g: 0.95, b: 0.81, a: 1}
-  strongColor: {r: 1, g: 0.72, b: 0.18, a: 1}
-  statusColor: {r: 0.75, g: 0.81, b: 0.86, a: 1}
-  lifetime: 0.6
-  rise: 36
+  normalColor: {r: 1, g: 0.96, b: 0.82, a: 1}
+  strongColor: {r: 1, g: 0.78, b: 0.38, a: 1}
+  statusColor: {r: 0.6, g: 0.94, b: 0.84, a: 1}
+  lifetime: 0.85
+  rise: 58

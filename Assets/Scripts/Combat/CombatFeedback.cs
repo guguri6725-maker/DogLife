@@ -152,7 +152,9 @@ namespace DogLife
             if(!target.Dead&&target.gameObject.activeInHierarchy)
             {
                 var feedback=target.GetComponent<CombatFeedback>();if(!feedback)feedback=target.gameObject.AddComponent<CombatFeedback>();
-                feedback.React(direction,power);
+                var guardian=target.GetComponent<ForestGuardianHitResponse>();
+                if(guardian)guardian.Receive(contact,direction,power,attacker,!rangedHit&&cameraFeedback);
+                else feedback.React(direction,power);
             }
             // 플레이어는 전역 슬로와 로컬 정지를 겹치지 않게 합니다.
             if(attacker&&attacker.gameObject.activeInHierarchy&&!attacker.GetComponent<PlayerWeapons>())

@@ -105,6 +105,9 @@ Shader "DogLife/Spring Valley/Spirit sword sweep"
                 float3 pigment = lerp(_Ember.rgb,_Coral.rgb,saturate(.39+.47*falloff+.22*breaks));
                 float gleam = saturate(.54*edge+.56*flash+.30*specks*mist+.12*_Sweep.z*edge);
                 pigment=lerp(pigment,_Glint.rgb,gleam);
+                // 마지막 타만 금빛 외곽과 크림색 중심으로 밝게 터집니다.
+                float3 finalGold=lerp(float3(1,.52,.10),float3(1.35,1.20,.83),gleam);
+                pigment=lerp(pigment,finalGold,_Sweep.z);
                 half4 color=half4(pigment,saturate(opacity*revealed*taper*(1.-smoothstep(.84,1.,abs(y)))));
                 UNITY_APPLY_FOG(i.fogCoord, color);
                 return color;

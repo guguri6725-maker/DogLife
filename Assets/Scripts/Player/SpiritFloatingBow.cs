@@ -17,6 +17,7 @@ namespace DogLife
 
         internal static SpiritFloatingBow Create(Transform owner, BowFlightVisual arrowPrefab, PlayerSpiritVisual spirit)
         {
+            if (spirit.ArrowVisual) arrowPrefab = spirit.ArrowVisual;
             var model = Resources.Load<GameObject>("VFX/SpiritFloatingBow");
             if (!model || !arrowPrefab) return null;
             var root = new GameObject("Floating spirit bow");
@@ -47,7 +48,8 @@ namespace DogLife
             var pose = Quaternion.LookRotation(aim, Vector3.up);
             transform.SetPositionAndRotation(anchor, pose);
             bow.localPosition = Vector3.zero;
-            bow.localRotation = Quaternion.Euler(0f, 0f, -19f) * Quaternion.Euler(0f, 153f, 0f);
+            // 모델의 볼록한 면(-X)을 발사축(+Z)에 맞추고 시위는 뒤쪽에 둡니다.
+            bow.localRotation = Quaternion.Euler(0f, 0f, -19f) * Quaternion.Euler(0f, 90f, 0f);
             float appear = Mathf.SmoothStep(.72f, 1f, (Time.time - appeared) / .09f);
             bow.localScale = Vector3.one * (.89f * appear);
             Vector3 top = new Vector3(.26f, .89f, 0f), bottom = new Vector3(.24f, -.89f, 0f);

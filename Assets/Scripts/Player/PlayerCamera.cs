@@ -12,6 +12,9 @@ namespace DogLife
         public float yaw = 90, pitch = 18;
         public bool readInput = true;
         Vector3 cinematicFrom;Quaternion cinematicRotation;float cinematicReturnStart,cinematicReturnDuration,cinematicFov,gameplayFov;
+        Vector3 spiritCatchFrom;
+        float spiritCatchStarted;
+        bool spiritCameraHeld, spiritCatchingUp;
         Camera ownCamera, collisionCamera;
         [Header("카메라 충돌")]
         [SerializeField, Min(.01f)] float collisionPadding = .08f;
@@ -235,6 +238,8 @@ namespace DogLife
             Cursor.lockState = capture ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !capture;
         }
         void Update() {
+            // 고정 중 받은 마우스 입력이 복귀 순간 한꺼번에 회전시키지 않도록 합니다.
+            if(spiritCameraHeld)return;
             if (SkillWindow.BlocksGameplayInput) return;
             if (!readInput) return;
             if (Input.GetKeyDown(KeyCode.Escape)) CaptureCursor(Cursor.lockState != CursorLockMode.Locked);
@@ -244,6 +249,19 @@ namespace DogLife
         }
         void LateUpdate() {
             if (!target) { bowZoom=bowZoomVelocity=0;RestoreMonsterVisibility(); return; }
+            var spirit=target.GetComponentInParent<PlayerSpiritVisual>();
+            // 입자 이동·재결합 동안 위치와 회전을 모두 고정합니다.
+            if(spirit&&spirit.HoldCameraForSpirit&&(cinematicReturnDuration<=0
+                || Time.unscaledTime>=cinematicReturnStart+cinematicReturnDuration))
+            {
+                spiritCameraHeld=true;spiritCatchingUp=false;
+                UpdateMonsterVisibility();return;
+            }
+            if(spiritCameraHeld)
+            {
+                spiritCameraHeld=false;spiritCatchingUp=true;
+                spiritCatchFrom=transform.position;spiritCatchStarted=Time.time;
+            }
             var rotation = Quaternion.Euler(pitch, yaw, 0);
             float blend=cinematicReturnDuration>0?Mathf.SmoothStep(0,1,(Time.unscaledTime-cinematicReturnStart)/cinematicReturnDuration):1;
             if(ownCamera){ownCamera.fieldOfView=Mathf.Lerp(cinematicFov,gameplayFov,blend);if(blend>=1)ownCamera=null;}
@@ -274,12 +292,26 @@ namespace DogLife
             position = ClearPosition(anchor, Vector3.Lerp(cinematicFrom, position, blend), radius);
             var water=target.GetComponentInParent<PlayerWaterMovement>();
             if(water&&water.Submerged)position=ClipSegment(anchor,water.ConstrainCamera(position),radius);
+            bool spiritFollowing=spirit&&spirit.isActiveAndEnabled&&spiritCatchingUp&&blend>=1;
+            // 영혼 이동에서는 급가속을 바로 전달하지 않고 실제 이동 위치만 부드럽게 따라갑니다.
+            // 입자의 상승에는 카메라 높이·각도·FOV를 반응시키지 않습니다.
+            if(spiritFollowing)
+            {
+                var desired=position;
+                // 계속 이동 중이어도 정해진 시간 뒤에는 실시간 추적으로 완전히 복귀합니다.
+                float catchProgress=Mathf.SmoothStep(0,1,(Time.time-spiritCatchStarted)/.35f);
+                position=Vector3.Lerp(spiritCatchFrom,desired,catchProgress);
+                position=ClearPosition(anchor,position,radius);
+                if(water&&water.Submerged)position=ClipSegment(anchor,water.ConstrainCamera(position),radius);
+                if(catchProgress>=1)spiritCatchingUp=false;
+            }
+            else spiritCatchingUp=false;
             // 명중 시에만 렌즈를 아주 조금 앞으로 당깁니다. 각도/FOV는 고정하고 벽 근처에서는 생략합니다.
-            if(readInput&&blend>=1&&armLength>=distance-.1f)
+            if(!spiritFollowing&&readInput&&blend>=1&&armLength>=distance-.1f)
                 position=ClipSegment(position,position-back*WeaponKickAt(Time.time),radius);
             // 이동과 시점 회전은 즉시 반영하고, 충돌로 줄어든 거리의 복귀만 위에서 보간합니다.
             transform.SetPositionAndRotation(position,Quaternion.Slerp(cinematicRotation,rotation,blend));
-            if(Time.time<impactEnds)
+            if(!spiritFollowing&&Time.time<impactEnds)
             {
                 float strength=impactShake*Mathf.Clamp01((impactEnds-Time.time)/impactDuration);
                 transform.rotation*=Quaternion.Euler(Mathf.Sin(Time.time*67)*strength,Mathf.Sin(Time.time*83)*strength*.5f,Mathf.Sin(Time.time*59)*strength*.65f);
@@ -287,6 +319,6 @@ namespace DogLife
             if (IsClear(position, radius)) { lastClearPosition = position; hasClearPosition = true; }
             UpdateMonsterVisibility();
         }
-        void OnDisable() { bowZoom=bowZoomVelocity=0;bowCombat=null;weaponKickDuration=0;impactEnds=0;nextWeaponContact=0;RestoreMonsterVisibility(); armInitialized = false; hasClearPosition = false; armVelocity = shoulderVelocity = 0; CaptureCursor(false); }
+        void OnDisable() { spiritCameraHeld=spiritCatchingUp=false;bowZoom=bowZoomVelocity=0;bowCombat=null;weaponKickDuration=0;impactEnds=0;nextWeaponContact=0;RestoreMonsterVisibility(); armInitialized = false; hasClearPosition = false; armVelocity = shoulderVelocity = 0; CaptureCursor(false); }
     }
 }

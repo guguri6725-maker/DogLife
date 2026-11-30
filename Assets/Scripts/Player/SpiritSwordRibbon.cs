@@ -21,6 +21,7 @@ namespace DogLife
         float width, initialAlpha;
         int step, emitted, grainCount;
         bool guided;
+        bool groundPulseEmitted;
         internal const float EntryU = .115f;
         internal bool BladeAtEnd => bladeU >= 1f;
         float bladeU;
@@ -39,9 +40,10 @@ namespace DogLife
             fx.hit = arc;
             fx.step = step;
             fx.guided = guided;
-            fx.width = arc.widthMultiplier * (step == 2 ? 2.45f : 2.10f);
+            // 마지막 검격은 폭을 넓혀 앞선 타격과 실루엣을 구분합니다.
+            fx.width = arc.widthMultiplier * (step == 2 ? 3.65f : 2.10f);
             fx.initialAlpha = Mathf.Max(.01f, arc.startColor.a);
-            fx.grainCount = step == 2 ? 66 : 43;
+            fx.grainCount = step == 2 ? 112 : 43;
             fx.coral = material.GetColor(Coral);
             fx.glint = material.GetColor(Glint);
             fx.BuildStrip(arc);
@@ -120,6 +122,13 @@ namespace DogLife
             ribbon.SetPropertyBlock(properties);
             float head = .18f + 1.07f * Mathf.SmoothStep(0f, 1f, age / .29f);
             bladeU = Mathf.Clamp01(EntryU + (head - .18f));
+            // 막타 검 끝이 내려오는 시점에 한 번만 바닥 파동을 방출합니다.
+            if (guided && step == 2 && !groundPulseEmitted && bladeU >= .92f)
+            {
+                groundPulseEmitted = true;
+                owner.EmitSwordGroundPulse(points[points.Length - 1],
+                    Mathf.Clamp(Vector3.Distance(points[0], points[points.Length - 1]) * .5f, .65f, 1.5f));
+            }
             while (emitted < grainCount)
             {
                 float seed = Mathf.Repeat(emitted * .618034f + step * .217f, 1f);
@@ -138,8 +147,8 @@ namespace DogLife
                                (Vector3.up * variation + radial * (seed - .5f)) * (.28f * thickness),
                     velocity = tangent * (.36f + 1.05f * seed) + radial * (.62f * variation) +
                                Vector3.up * (.24f + .60f * seed),
-                    startColor = Color.Lerp(coral, glint, seed * seed),
-                    startSize = Mathf.Lerp(.025f, .073f, seed * seed),
+                    startColor = step == 2 ? Color.Lerp(new Color(1f,.57f,.12f), new Color(1f,.94f,.72f),seed) : Color.Lerp(coral, glint, seed * seed),
+                    startSize = Mathf.Lerp(.025f, step == 2 ? .11f : .073f, seed * seed),
                     startLifetime = Mathf.Lerp(.20f, .46f, seed)
                 };
                 sparks.Emit(grain, 1);

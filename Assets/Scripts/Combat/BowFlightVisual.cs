@@ -9,6 +9,8 @@ namespace DogLife
         public LineRenderer[] arrowheads;
         public TrailRenderer coreTrail, glowTrail;
         public TrailRenderer[] ribbons;
+        [Tooltip("정령 화살의 부드러운 잔광 재질. 비워두면 기본 재질을 사용합니다.")]
+        public Material spiritTrailMaterial;
         [Min(.1f)] public float trailDuration=.48f;
         bool finished;
         ParticleSystem spiritDust;
@@ -31,10 +33,10 @@ namespace DogLife
             }
             coreTrail.enabled = glowTrail.enabled = flying;
             if (!flying) return;
-            trailDuration = .29f;
-            coreTrail.sharedMaterial = glowTrail.sharedMaterial = light;
-            Setup(coreTrail, SpiritFloatingBow.Honey, .038f, .15f);
-            Setup(glowTrail, SpiritFloatingBow.Coral, Mathf.Lerp(.10f, .17f, charge), trailDuration);
+            trailDuration = .18f;
+            coreTrail.sharedMaterial = glowTrail.sharedMaterial = spiritTrailMaterial ? spiritTrailMaterial : light;
+            Setup(coreTrail, SpiritFloatingBow.Honey, .045f, .085f);
+            Setup(glowTrail, SpiritFloatingBow.Coral, Mathf.Lerp(.14f, .23f, charge), trailDuration);
             spiritDust = SpiritFloatingBow.CreateDust("Arrow embers", transform, grain, true);
             spiritDust.transform.localPosition = Vector3.back * .7f;
             var emission = spiritDust.emission;

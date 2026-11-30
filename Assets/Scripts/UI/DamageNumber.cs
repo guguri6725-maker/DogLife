@@ -39,16 +39,16 @@ namespace DogLife
                 if(n.victim!=target)continue;
                 if(isStatus&&n.status)return;
                 // 창 연타는 콤보 단위로 누적하고, 지속 피해는 짧은 간격의 타격만 묶습니다.
-                if(!isStatus&&!n.status&&numberGroup!=0&&n.group==numberGroup&&Time.time-n.lastHit<.4f&&Time.time-n.born<2.5f)
-                {n.total+=damage;n.lastHit=Time.time;n.strong|=emphasized;n.Refresh();return;}
+                if(!isStatus&&!n.status&&numberGroup!=0&&n.group==numberGroup&&Time.unscaledTime-n.lastHit<.4f&&Time.unscaledTime-n.born<2.5f)
+                {n.total+=damage;n.lastHit=Time.unscaledTime;n.strong|=emphasized;n.Refresh();return;}
             }
             if(!prefab)prefab=Resources.Load<DamageNumber>("UI/DamageNumber");
             if(!prefab)return;
             if(active.Count>=24){var oldest=active[0];active.RemoveAt(0);if(oldest)Destroy(oldest.gameObject);}
             var item=Instantiate(prefab);item.victim=target;item.point=position;item.total=damage;item.group=numberGroup;
-            item.born=item.lastHit=Time.time;item.strong=emphasized;item.status=isStatus;
+            item.born=item.lastHit=Time.unscaledTime;item.strong=emphasized;item.status=isStatus;
             int nearby=0;foreach(var n in active)if(n.victim==target)nearby++;
-            item.offset=(nearby%3-1)*36;active.Add(item);
+            item.offset=(nearby%3-1)*44;active.Add(item);
             if(isStatus)item.label.text=message;else item.Refresh();
         }
         void Refresh()
@@ -58,18 +58,21 @@ namespace DogLife
         }
         void LateUpdate()
         {
-            if(!Visible||Time.time-lastHit>=lifetime||Time.time-born>=3.1f){Destroy(gameObject);return;}
+            if(!Visible||Time.unscaledTime-lastHit>=lifetime||Time.unscaledTime-born>=3.1f){Destroy(gameObject);return;}
             var camera=Camera.main;
             if(!label||!canvasRect||!camera)return;
             var screen=camera.WorldToViewportPoint(point);
             label.enabled=screen.z>0&&screen.x>0&&screen.x<1&&screen.y>0&&screen.y<1&&!BossCinematicUI.Hidden&&!GameSettingsWindow.IsOpen;
             if(!label.enabled)return;
-            float age=Time.time-born,fade=Mathf.Clamp01((Time.time-lastHit-lifetime*.55f)/(lifetime*.45f));
+            // 명중 슬로 중에도 숫자는 또렷하게 튀어 오른 뒤 부드럽게 멈춥니다.
+            float age=Time.unscaledTime-born,fade=Mathf.Clamp01((Time.unscaledTime-lastHit-lifetime*.65f)/(lifetime*.35f));
             var color=status?statusColor:strong?strongColor:normalColor;color.a*=(1-fade)*(group<0?.8f:1);label.color=color;
             var rect=label.rectTransform;
-            rect.anchoredPosition=new Vector2((screen.x-.5f)*canvasRect.rect.width+offset,(screen.y-.5f)*canvasRect.rect.height+42+rise*Mathf.Clamp01(age/lifetime));
+            float travel=1-Mathf.Pow(1-Mathf.Clamp01(age/lifetime),2);
+            rect.anchoredPosition=new Vector2((screen.x-.5f)*canvasRect.rect.width+offset*(.65f+.35f*travel),(screen.y-.5f)*canvasRect.rect.height+42+rise*travel);
             float scale=status||group<0?.85f:strong?1.22f:1;
-            rect.localScale=Vector3.one*scale*(1+(strong?.1f:.035f)*(1-Mathf.Clamp01(age/.12f)));
+            float pop=age<.07f?Mathf.Lerp(.72f,1.18f,age/.07f):Mathf.Lerp(1.18f,1,Mathf.Clamp01((age-.07f)/.13f));
+            rect.localScale=Vector3.one*scale*pop;
         }
         void OnDestroy(){active.Remove(this);}
     }

@@ -45,7 +45,8 @@ namespace DogLife
                 if(ascend)releasedAt=Time.time;
                 float target=ascend?ascentSpeed:Time.time-releasedAt>sinkDelay?-sinkSpeed:0;
                 if(LiftWithSurface){float depth=Mathf.Lerp(.8f,cinematicDepth,Mathf.InverseLerp(bounds.min.y+1,bounds.min.y+6,Surface));target=Mathf.Clamp((Surface-depth-body.position.y)*2,0,ascentSpeed);releasedAt=Time.time;}
-                if(!ascend&&motor.movementCamera&&motor.MoveInput.y>0)target-=Mathf.Max(0,-motor.movementCamera.forward.y)*motor.MoveInput.y*lookDownSpeed;
+                // Space가 대시로 바뀌었으므로 수중에서는 바라보는 위/아래 방향으로 전진해 수심을 조절합니다.
+                if(!ascend&&motor.movementCamera&&motor.MoveInput.y>0)target+=motor.movementCamera.forward.y*motor.MoveInput.y*lookDownSpeed;
                 target+=externalCurrent.y;
                 velocity.y=Mathf.MoveTowards(body.linearVelocity.y,target,(ascend?verticalAcceleration:verticalDeceleration)*dt);
             }

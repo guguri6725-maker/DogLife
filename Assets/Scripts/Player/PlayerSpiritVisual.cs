@@ -10,6 +10,10 @@ namespace DogLife
         [SerializeField] MeshRenderer particleBody;
         [SerializeField] SpriteRenderer groundShadow;
         [SerializeField] ParticleSystem sparks;
+        [SerializeField] SpiritGroundPulse groundPulse;
+        [SerializeField, Tooltip("정령 활의 장전·비행에 함께 사용하는 화살 프리팹")]
+        BowFlightVisual arrowVisual;
+        internal BowFlightVisual ArrowVisual => arrowVisual;
 
         PlayerMotor motor;
         Rigidbody body;
@@ -18,6 +22,7 @@ namespace DogLife
         CombatFeedback feedback;
         PlayerInventory inventory;
         CombatHealth health;
+        ShibaParticleAnimation shibaAnimation;
         MaterialPropertyBlock particleProperties;
         Material swordSweep;
         SpiritFlyingSword flyingSword;
@@ -25,16 +30,23 @@ namespace DogLife
         static readonly int Response = Shader.PropertyToID("_Response");
         static readonly int Glide = Shader.PropertyToID("_Glide");
         static readonly int DashPath = Shader.PropertyToID("_DashPath");
+        static readonly int DashSurfaceHidden = Shader.PropertyToID("_DashSurfaceHidden");
         static readonly int StrikePath = Shader.PropertyToID("_StrikePath");
         const float StrikeHold = .055f, StrikeReturn = .24f;
-        const float GatherDuration = .34f;
+        const float GatherDuration = .60f;
         Bounds restingBounds;
         Vector3 dashOrigin;
+        Vector3 dashCarryVelocity;
         float dashStarted = float.NegativeInfinity, dashEnds, airborne;
+        // 실제 대쉬 종료 후 짧게만 기다려 카메라 추적을 먼저 재개합니다.
+        public bool HoldCameraForSpirit => isActiveAndEnabled && !(health && health.Dead)
+            && dashCarryVelocity.sqrMagnitude < .04f
+            && !float.IsNegativeInfinity(dashStarted) && Time.time < dashEnds + GatherDuration * .35f;
         Vector3 lastPosition, smoothVelocity, strikeDirection, trailAnchor;
         float strikeTime = float.NegativeInfinity;
         float strikeDistance, windup, deathFade;
         bool boundsExpanded;
+        float shibaSideYaw;
         int groundLayers;
 
         void Awake()
@@ -47,6 +59,7 @@ namespace DogLife
             feedback = GetComponent<CombatFeedback>();
             inventory = GetComponent<PlayerInventory>();
             health = GetComponent<CombatHealth>();
+            shibaAnimation = GetComponent<ShibaParticleAnimation>();
             groundLayers = motor.groundMask.value | 1;
         }
 
@@ -58,6 +71,7 @@ namespace DogLife
             windup = 0;
             strikeTime = float.NegativeInfinity;
             smoothVelocity = Vector3.zero;
+            shibaSideYaw = 0;
             deathFade = 0;
             combat.StrikePerformed += OnStrike;
             if (feedback) feedback.OutgoingContact += OnContact;
@@ -99,6 +113,8 @@ namespace DogLife
             windup = 0;
             var bounds = capsule.bounds;
             dashOrigin = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            // 달리던 속도를 시각 효과에 이어 받아 출발점에 몸이 멈춰 보이지 않게 합니다.
+            dashCarryVelocity = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
             dashStarted = Time.time;
             dashEnds = dashStarted + motor.dashDuration;
         }
@@ -116,21 +132,28 @@ namespace DogLife
             if (float.IsNegativeInfinity(dashStarted)) return Vector4.zero;
             float now = Time.time;
             if (!motor.IsDashing) dashEnds = Mathf.Min(dashEnds, now);
-            float gather = Mathf.Clamp01((now - dashEnds) / GatherDuration);
+            // 이동 종료와 시각 효과를 분리해 출발도 도착과 같은 시간 동안 부위별로 해체합니다.
+            float gatherStarts = Mathf.Max(dashEnds, dashStarted + GatherDuration);
+            float gather = Mathf.Clamp01((now - gatherStarts) / GatherDuration);
             if (gather >= 1 || health && health.Dead)
             {
                 EndDashVisual();
                 return Vector4.zero;
             }
 
-            float releaseTime = Mathf.Clamp(motor.dashDuration * .29f, .02f, .07f);
-            float release = Mathf.SmoothStep(0, 1, (Mathf.Min(now, dashEnds) - dashStarted) / releaseTime);
+            float release = Mathf.SmoothStep(0, 1, (now - dashStarted) / GatherDuration);
             scatter = release * (1 - Mathf.SmoothStep(0, 1, gather));
             // Follow the actual dash through collisions and height changes. Continuing to walk
             // during recovery draws the last grains into the player's current position.
-            var travelled = Vector3.ClampMagnitude(feet - dashOrigin, 3f);
+            var travelled = feet - dashOrigin;
+            var carry = dashCarryVelocity * Mathf.Min(now - dashStarted, GatherDuration);
+            travelled -= Vector3.ClampMagnitude(carry, travelled.magnitude * .65f);
             var path = particleBody.transform.InverseTransformVector(travelled);
-            return new Vector4(path.x, path.y, path.z, gather);
+            // 음수 구간은 출발·상승, 양수 구간은 도착·하강입니다.
+            float flight = now < gatherStarts
+                ? Mathf.Clamp01((now - dashStarted) / GatherDuration) - 1f
+                : gather;
+            return new Vector4(path.x, path.y, path.z, flight);
         }
 
         void OnStrike(Vector3 direction, float meleeReach)
@@ -201,9 +224,87 @@ namespace DogLife
             return true;
         }
 
+        float lastFinisherFlash = float.NegativeInfinity;
+
+        // 기존 영혼 입자를 재사용하며 바닥이 있을 때만 얇은 파동을 만듭니다.
+        internal void EmitSwordGroundPulse(Vector3 tip, float radius)
+        {
+            if (motor.IsDashing || health && health.Dead) return;
+            // 검 끝이 바닥 아래로 내려가도 플레이어 발 높이 위에서 지면을 찾습니다.
+            var probe = tip;
+            probe.y = Mathf.Max(tip.y, capsule.bounds.min.y) + 1f;
+            if (!Physics.Raycast(probe, Vector3.down, out var floor,
+                4f, groundLayers, QueryTriggerInteraction.Ignore)) return;
+            var centre = floor.point + floor.normal * .14f;
+            if (groundPulse) groundPulse.Play(floor.point, floor.normal, radius);
+            var axis = Vector3.Cross(floor.normal, motor.Facing).normalized;
+            if (axis.sqrMagnitude < .01f) axis = Vector3.Cross(floor.normal, Vector3.right).normalized;
+            var other = Vector3.Cross(floor.normal, axis).normalized;
+            sparks.Emit(new ParticleSystem.EmitParams {
+                position = centre, velocity = Vector3.zero, startSize = .34f,
+                startLifetime = .09f, startColor = new Color(1f,.91f,.69f)
+            }, 1);
+            // 짧게 끊어진 동심 파동이 0.28초 동안 바닥을 따라 퍼집니다.
+            for (int i = 0; i < 56; i++)
+            {
+                if (i % 14 >= 11) continue;
+                float angle = i * Mathf.PI * 2f / 56f;
+                var radial = axis * Mathf.Cos(angle) + other * Mathf.Sin(angle);
+                sparks.Emit(new ParticleSystem.EmitParams {
+                    position = centre + radial * radius * .12f,
+                    // 미세한 상승 속도로 짧은 수명 동안 중력에 묻히지 않게 합니다.
+                    velocity = radial * radius * 3f + floor.normal * .25f,
+                    startLifetime = Random.Range(.18f,.32f), startSize = Random.Range(.025f,.055f),
+                    startColor = new Color(1f,.79f,.47f,.7f)
+                }, 1);
+            }
+            for (int i = 0; i < 24; i++)
+            {
+                float angle = Random.Range(0f, Mathf.PI * 2f);
+                var radial = axis * Mathf.Cos(angle) + other * Mathf.Sin(angle);
+                sparks.Emit(new ParticleSystem.EmitParams {
+                    position = centre + radial * Random.Range(.08f, radius * .35f),
+                    velocity = floor.normal * Random.Range(.55f,1.4f) + radial * Random.Range(.4f,1.3f),
+                    startLifetime = Random.Range(.18f,.30f), startSize = Random.Range(.035f,.08f),
+                    startColor = new Color(1f,.86f,.49f)
+                }, 1);
+            }
+        }
+
+        // 기존 입자 시스템을 재사용해 검 끝으로 모이는 영혼 빛을 만듭니다.
+        internal void EmitSwordCharge(Vector3 tip)
+        {
+            var offset = Random.onUnitSphere * Random.Range(.35f, .8f);
+            sparks.Emit(new ParticleSystem.EmitParams {
+                position = tip + offset, velocity = -offset / .12f,
+                startLifetime = .12f, startSize = .045f,
+                startColor = new Color(1f, .79f, .35f, .9f)
+            }, 1);
+        }
+
         void OnContact(Vector3 point, Vector3 direction)
         {
             EmitSparks(point, -direction.normalized);
+            if (!combat.SpiritSwordFinisher || Time.time - lastFinisherFlash < .10f) return;
+            lastFinisherFlash = Time.time;
+            // 실제 명중한 곳에서만 짧은 섬광과 부채꼴 파편을 방출합니다.
+            sparks.Emit(new ParticleSystem.EmitParams {
+                position = point, velocity = Vector3.zero, startLifetime = .085f,
+                startSize = .65f, startColor = new Color(1f, .96f, .77f)
+            }, 1);
+            var forward = direction.sqrMagnitude > .001f ? direction.normalized : motor.Facing;
+            var side = Vector3.Cross(Vector3.up, forward).normalized;
+            for (int i = 0; i < 42; i++)
+            {
+                float angle = Random.Range(-1.15f, 1.15f);
+                var velocity = (forward * Mathf.Cos(angle) + side * Mathf.Sin(angle)) * Random.Range(2f, 5f)
+                    + Vector3.up * Random.Range(.3f, 2f);
+                sparks.Emit(new ParticleSystem.EmitParams {
+                    position = point, velocity = velocity, startLifetime = Random.Range(.16f,.34f),
+                    startSize = Random.Range(.04f,.10f),
+                    startColor = Color.Lerp(new Color(1f,.55f,.09f),new Color(1f,.95f,.74f),Random.value)
+                }, 1);
+            }
         }
 
         void EmitSparks(Vector3 point, Vector3 normal)
@@ -246,20 +347,34 @@ namespace DogLife
             // Launch on the actual strike frame. Keep a few grains at the caster's position.
             float extension = (1 - Mathf.SmoothStep(0, 1, recovery)) * (1 - windup);
             var position = feetCenter - motor.Facing * (.075f * windup);
-            if (health && health.Dead) deathFade = Mathf.MoveTowards(deathFade, 1, Time.unscaledDeltaTime * .9f);
+            if (health && health.Dead) deathFade = shibaAnimation ? shibaAnimation.DeathFade
+                : Mathf.MoveTowards(deathFade, 1, Time.unscaledDeltaTime * .9f);
             else deathFade = 0;
             var motion = particleBody.transform.parent;
             motion.position = position;
             var facing = Vector3.ProjectOnPlane(motor.Facing, Vector3.up);
             if (facing.sqrMagnitude > .001f)
-                motion.rotation = Quaternion.Slerp(motion.rotation, Quaternion.LookRotation(facing),
+            {
+                // 옆걸음에서는 몸만 조금 틀어 줍니다. 공격 판정과 조준 방향은 그대로 유지합니다.
+                float sideYaw = 0;
+                if (shibaAnimation && motor.Grounded && !interrupted && !combat.IsAttacking && !combat.IsCharging)
+                {
+                    var relative = Quaternion.Inverse(Quaternion.LookRotation(facing)) * smoothVelocity;
+                    sideYaw = 18f * Mathf.Clamp(relative.x / Mathf.Max(.1f, motor.moveSpeed), -1, 1);
+                }
+                shibaSideYaw = Mathf.Lerp(shibaSideYaw, sideYaw, 1f - Mathf.Exp(-10f * Time.deltaTime));
+                var targetRotation = Quaternion.LookRotation(facing);
+                if (shibaAnimation) targetRotation *= Quaternion.Euler(0, shibaSideYaw, 0);
+                motion.rotation = Quaternion.Slerp(motion.rotation, targetRotation,
                     1f - Mathf.Exp(-14f * Time.deltaTime));
+            }
             // Let the crest follow the body's displacement after a turn, stop or strike.
             trailAnchor = Vector3.Lerp(trailAnchor, position, 1f - Mathf.Exp(-6.5f * Time.deltaTime));
             var lag = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(trailAnchor - position, Vector3.up), .46f);
             var localLag = motion.InverseTransformDirection(lag);
             float size = 1f - .24f * deathFade;
-            motion.localScale = new Vector3(size, size * (motor.Crouching ? .66f : 1), size);
+            // 실제 웅크리기 동작이 있으면 모델을 추가로 납작하게 만들지 않습니다.
+            motion.localScale = new Vector3(size, size * (motor.Crouching && !shibaAnimation ? .66f : 1), size);
 
             airborne = Mathf.MoveTowards(airborne, motor.Grounded ? 0f : 1f, Time.deltaTime * 8f);
             var dashPath = UpdateDashPath(feetCenter, out var scatter);
@@ -268,6 +383,11 @@ namespace DogLife
             var glide = Vector3.ClampMagnitude(localVelocity / Mathf.Max(.1f, motor.moveSpeed), 1f);
             var dashDirection = motion.InverseTransformDirection(motor.DashDirection);
             particleBody.GetPropertyBlock(particleProperties);
+            // 흩어지는 양에 맞춰 표면을 해체하고, 모일 때 같은 순서로 복원합니다.
+            particleProperties.SetFloat(DashSurfaceHidden,
+                scatter);
+            if(shibaAnimation)shibaAnimation.Advance(particleProperties,localVelocity,motor.Grounded,
+                motor.Crouching,motor.IsDashing,combat.IsAttacking||combat.IsCharging,health&&health.Dead);
             var reach = extension > 0
                 ? particleBody.transform.InverseTransformVector(strikeDirection * strikeDistance) : Vector3.zero;
             UpdateEffectBounds(dashPath, scatter, reach, extension);
@@ -295,6 +415,8 @@ namespace DogLife
             bounds.Encapsulate(restingBounds.max - dashPath * scatter);
             bounds.Encapsulate(restingBounds.min + reach * extension);
             bounds.Encapsulate(restingBounds.max + reach * extension);
+            // 넓게 퍼지는 영혼 입자가 화면 가장자리에서 잘리지 않도록 여유를 줍니다.
+            bounds.Expand(scatter * 3.2f);
             particleBody.localBounds = bounds;
             boundsExpanded = true;
         }

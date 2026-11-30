@@ -27,6 +27,8 @@ namespace DogLife
         SpiritFloatingBow floatingBow;
         bool spiritBow;
         float SwordCutSeconds => .14f / AttackSpeed;
+        // 막타는 검에 빛을 모으는 선딜 뒤에 소리·검격·피해 판정을 함께 실행합니다.
+        float SwordWindupSeconds => FinishingStep ? .22f / AttackSpeed : 0f;
         [SerializeField, Min(0f)] float swordPenultimateRecovery = .10f;
         [SerializeField, Min(0f)] float swordFinisherRecovery = .24f;
         float SwordRecoverySeconds => (FinishingStep ? swordFinisherRecovery
@@ -36,6 +38,8 @@ namespace DogLife
         bool DoubleCut => move.secondaryStrikeTimes[step] > 0f;
         internal bool GuidedSword => move && move == spiritSwordMoveset;
         bool FinishingStep => GuidedSword ? step == move.attacks.Length - 1 : step == 2;
+        // 명중 연출만 마지막 검 콤보를 구분하며 피해량과 공격 타이밍은 바꾸지 않습니다.
+        internal bool SpiritSwordFinisher => GuidedSword && FinishingStep;
         int PresentationStep => !GuidedSword ? step : FinishingStep ? 2 : step % 2;
         InventoryWeapon item;
         int step=-1;
@@ -122,7 +126,7 @@ namespace DogLife
         // 기본형과 합성형은 같은 무기별 콤보와 애니메이션을 공유합니다.
         public bool Ready=>isActiveAndEnabled&&animator&&inventory&&inventory.EquippedWeapon;
         void Awake(){inventory=GetComponent<PlayerInventory>();motor=GetComponent<PlayerMotor>();weapons=GetComponent<PlayerWeapons>();health=GetComponent<CombatHealth>();karma=GetComponent<PlayerKarma>();relics=RelicLoadout.Get(gameObject);relicEffects=GetComponent<RelicCombatEffects>()??gameObject.AddComponent<RelicCombatEffects>();}
-        bool Interrupted=>(health&&health.Dead)||!weapons.enabled||SkillWindow.BlocksGameplayInput||(motor&&(motor.IsKnockedBack||(motor.IsDashing&&!RelicChannel)));
+        bool Interrupted=>(health&&health.Dead)||!weapons.enabled||SkillWindow.BlocksGameplayInput||(motor&&(motor.IsMantling||motor.IsKnockedBack||(motor.IsDashing&&!RelicChannel)));
         public void PressAttack()
         {
             if(!Ready||Interrupted||Whirlwind)return;
@@ -206,8 +210,8 @@ namespace DogLife
             if (GuidedSword)
             {
                 float reach = (item.rangeDefined ? item.meleeRange : move.reach) * BoneWeaponVfx.SizeFor(item);
-                endsAt = started + SwordCutSeconds * (DoubleCut ? 2f : 1f) + SwordRecoverySeconds;
-                swordSpirit.PrepareSword(reach, step, 0f);
+                endsAt = started + SwordWindupSeconds + SwordCutSeconds * (DoubleCut ? 2f : 1f) + SwordRecoverySeconds;
+                swordSpirit.PrepareSword(reach, step, SwordWindupSeconds);
             }
             nextWhirlwind=0;
             whirlwindLooping=false;whirlwindRecovering=false;
@@ -231,7 +235,7 @@ namespace DogLife
             var openingClip=item.weaponCategory==InventoryWeapon.WeaponCategory.Bow&&move.bowDrawClip?move.bowDrawClip:move.attacks[index];
             if(Whirlwind&&move.axeWhirlwindEnter)openingClip=move.axeWhirlwindEnter;
             animator.CrossFadeInFixedTime((upperBodyAttack?DaggerLayer:"Base Layer")+"."+openingClip.name,.09f/AttackSpeed,layer,0);
-            if (GuidedSword)
+            if (GuidedSword && !FinishingStep)
             {
                 struck = true;
                 GameAudio.WeaponAttack(item, PresentationStep, transform.position);
@@ -253,7 +257,14 @@ namespace DogLife
             if(Interrupted||inventory.EquippedWeapon!=item){Cancel();return;}
             if (GuidedSword)
             {
-                if (DoubleCut && !secondStruck && Time.time >= started + SwordCutSeconds)
+                if (!struck && Time.time >= started + SwordWindupSeconds)
+                {
+                    struck = true;
+                    endsAt = Time.time + SwordCutSeconds * (DoubleCut ? 2f : 1f) + SwordRecoverySeconds;
+                    GameAudio.WeaponAttack(item, PresentationStep, transform.position);
+                    Strike();
+                }
+                if (struck && DoubleCut && !secondStruck && Time.time >= started + SwordWindupSeconds + SwordCutSeconds)
                 {
                     secondStruck = true;
                     endsAt = Time.time + SwordCutSeconds + SwordRecoverySeconds;
@@ -314,11 +325,12 @@ namespace DogLife
             if (second)
             {
                 next = step;
-                untilHit = Mathf.Max(0f, started + SwordCutSeconds - Time.time);
+                untilHit = Mathf.Max(0f, started + SwordWindupSeconds + SwordCutSeconds - Time.time);
                 return;
             }
             next = step + 1 < move.attacks.Length ? step + 1 : -1;
             untilHit = next < 0 ? 0f : Mathf.Max(0f, endsAt - Time.time) + .17f;
+            if (next == move.attacks.Length - 1) untilHit += .22f / AttackSpeed;
         }
 
         void Strike()

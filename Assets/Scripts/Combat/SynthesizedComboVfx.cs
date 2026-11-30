@@ -92,7 +92,7 @@ namespace DogLife
         public void InitializeContact(Vector3 point,Vector3 direction,float power,float scale=1)
         {
             StartEffect();
-            // 카메라를 향한 흰 섬광과 금빛 파편으로 모든 뼈 소재의 적중을 통일합니다.
+            // 모든 적에게 뼈 무기의 상아색 중심과 영혼의 청백색 잔광을 공통 적용합니다.
             var camera=Camera.main;
             var axis=camera?camera.transform.position-point:-direction;
             axis=axis.sqrMagnitude>.001f?axis.normalized:Vector3.forward;
@@ -101,17 +101,27 @@ namespace DogLife
             var up=Vector3.Cross(axis,right).normalized;
             // 공통 적중 효과만 약 1.6배 확대하고 섬광과 잔향의 가독성을 높입니다.
             float size=.62f*Mathf.Clamp(power,1,1.4f)*Mathf.Clamp(scale,.5f,2);
-            var tint=new Color(1,.64f,.16f,1);var white=new Color(1,.98f,.88f,1);
-            Add(new[]{point-right*size*1.3f,point,point+right*size*1.3f},white,.15f,.18f);
-            Add(new[]{point-up*size,point,point+up*size*1.6f},white,.135f,.19f);
-            var diagonal=(right+up).normalized;
-            Add(new[]{point-diagonal*size*.85f,point,point+diagonal*size*.85f},white,.085f,.15f);
-            diagonal=(right-up).normalized;
-            Add(new[]{point-diagonal*size*.7f,point,point+diagonal*size*.7f},white,.075f,.14f);
-            Shards(point,axis,right,tint,17,size*1.4f,.34f,1.5f);
-            Add(Circle(point,right,up,size*.4f),Alpha(white,.95f),.07f,.2f,0,false,Vector3.zero,1.5f);
-            Add(Circle(point,right,up,size*.75f),Alpha(tint,.8f),.045f,.3f,.025f,false,Vector3.zero,.9f);
-            Add(Circle(point,right,up,size*.5f),Alpha(tint,.45f),.11f,.18f,0,false,Vector3.zero,.7f);
+            var tint=new Color(1,.79f,.43f,1);var white=new Color(1,.98f,.87f,1);
+            var spirit=new Color(.67f,.86f,1,.45f);
+            var diagonal=(right*.82f+up*.57f).normalized;
+            // 두꺼운 잔광 속에 날카로운 중심을 겹쳐 단순한 십자 모양을 줄입니다.
+            var slash=new[]{point-diagonal*size,point,point+diagonal*size*1.15f};
+            Add(slash,Alpha(spirit,.35f),.32f,.25f);
+            Add(slash,white,.10f,.13f);
+            Add(new[]{point-up*size*.48f,point,point+up*size*.65f},white,.085f,.10f);
+            Shards(point,axis,right,tint,12,size*.95f,.29f,1.15f);
+            // 완전한 동심원 대신 짧고 불규칙한 세 조각의 충격 테두리를 펼칩니다.
+            for(int k=0;k<3;k++)
+            {
+                var arc=new Vector3[13];
+                for(int j=0;j<arc.Length;j++)
+                {
+                    float a=k*2.094f+.18f+j*.095f;
+                    arc[j]=point+(right*Mathf.Cos(a)+up*Mathf.Sin(a))*size*(.30f+.035f*k);
+                }
+                Add(arc,Alpha(spirit,.6f),.045f,.32f,.02f,false,Vector3.zero,2.1f);
+            }
+            Shards(point,axis,right,Alpha(spirit,.65f),5,size*.55f,.42f,.55f);
             Render(0);
         }
         void Shards(Vector3 center,Vector3 forward,Vector3 right,Color tint,int count,float size,float life,float widthScale=1)

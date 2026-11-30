@@ -15,6 +15,7 @@ namespace DogLife
         int targetStage;
         bool targetSecond, tracing, releasing;
         float reach, arrivalTime, flightStarted, flightDuration, visibility;
+        float chargeGrains;
 
         void Awake()
         {
@@ -143,6 +144,17 @@ namespace DogLife
                 BeginFlight(targetStage < 0 ? .31f : Mathf.Min(.39f, arrivalTime - Time.time));
             }
             FlyToEntry(scale);
+            // 마지막 내려베기 진입 중에만 입자를 모읍니다. 프레임률과 무관하게 방출합니다.
+            if (!releasing && targetStage == 4)
+            {
+                chargeGrains += Mathf.Min(Time.deltaTime, .05f) * 100f;
+                while (chargeGrains >= 1f)
+                {
+                    owner.EmitSwordCharge(transform.TransformPoint(tipLocal));
+                    chargeGrains -= 1f;
+                }
+            }
+            else chargeGrains = 0f;
         }
 
         void FlyToEntry(Vector3 scale)
