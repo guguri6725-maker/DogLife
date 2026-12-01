@@ -11,6 +11,8 @@ namespace DogLife
         public ForestGuardianFootfall footfall;
         public ForestGuardianCoreLaser coreLaser;
         public ForestGuardianCharge charge;
+        public ForestGuardianRoar roar;
+        public ForestGuardianEncounter encounter;
         public int CompletedAttacks { get; private set; }
         public Vector3 authoredContact = new Vector3(1.48f, .48f, 1.055f);
         public float handGroundOffset = .38f;
@@ -19,7 +21,7 @@ namespace DogLife
         public float lockTime = 1.1f;
         public bool IsAttacking { get; private set; }
         public Vector3 AimPoint { get; private set; }
-        public bool CanStagger => (!coreLaser || !coreLaser.Active) && (!charge || !charge.Active) && (!IsAttacking || elapsed >= 2.2f);
+        public bool CanStagger => (!coreLaser || !coreLaser.Active) && (!charge || !charge.Active) && (!roar || !roar.Active) && (!IsAttacking || elapsed >= 2.2f);
         float suspendedUntil;
         public void SuspendUntil(float until) { suspendedUntil = Mathf.Max(suspendedUntil, until); }
         float upperLength, lowerLength, nextAttack, elapsed;
@@ -59,8 +61,10 @@ namespace DogLife
         void Update()
         {
             if (!player || !animator) return;
+            if (encounter && !encounter.CanAttack) return;
             if (coreLaser && coreLaser.Active) return;
             if (charge && charge.Active) return;
+            if (roar && roar.Active) return;
             if (Time.time < suspendedUntil) return;
             if (IsAttacking)
             {
@@ -75,7 +79,8 @@ namespace DogLife
                     IsAttacking = false;
                     CompletedAttacks++;
                     nextAttack = Time.time + cooldown;
-                    animator.CrossFadeInFixedTime("Heavy Walk", .2f, 0, 0);
+                    if (encounter) encounter.ResumeLocomotion();
+                    else animator.CrossFadeInFixedTime("Heavy Walk", .2f, 0, 0);
                 }
                 return;
             }
@@ -84,9 +89,12 @@ namespace DogLife
                 || direction.sqrMagnitude < .01f) return;
             // 준비 중에만 몸을 돌리고 공격이 시작되면 발밑이 미끄러지지 않게 회전을 멈춥니다.
             var rotation = Quaternion.LookRotation(direction);
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, rotation, turnSpeed * Time.deltaTime);
+            if (!encounter) transform.rotation = Quaternion.RotateTowards(transform.rotation, rotation, turnSpeed * Time.deltaTime);
             var point = GroundPoint(player.position);
-            if (Time.time < nextAttack || Quaternion.Angle(transform.rotation, rotation) > 12 || !WithinReach(point)) return;
+            // 몸 회전의 여유 각도 안에 있는 목표도 팔이 닿으면 공격해 멈춰 서지 않게 합니다.
+            float aimTolerance = encounter ? Mathf.Max(12, encounter.bodyTurnStart) : 12;
+            if (Time.time < nextAttack || Quaternion.Angle(transform.rotation, rotation) > aimTolerance || !WithinReach(point)) return;
+            if (encounter) encounter.BeginAttack();
             AimPoint = point; elapsed = 0; impacted = false; IsAttacking = true;
             animator.CrossFadeInFixedTime("Front Slam", .15f, 0, 0);
         }
@@ -126,6 +134,13 @@ namespace DogLife
             hand.rotation = wrist;
         }
 
+        public void CancelAttack()
+        {
+            // 방을 벗어나면 예정된 접촉 효과까지 취소하고 대기 자세로 돌아갑니다.
+            if (!IsAttacking) return;
+            IsAttacking = false; impacted = true; nextAttack = Time.time + cooldown;
+            if (encounter) encounter.ResumeLocomotion();
+        }
         void OnDisable() { IsAttacking = false; }
     }
 }

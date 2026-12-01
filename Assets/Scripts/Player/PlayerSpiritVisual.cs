@@ -32,6 +32,7 @@ namespace DogLife
         static readonly int DashPath = Shader.PropertyToID("_DashPath");
         static readonly int DashSurfaceHidden = Shader.PropertyToID("_DashSurfaceHidden");
         static readonly int StrikePath = Shader.PropertyToID("_StrikePath");
+        static readonly int HitFlash = Shader.PropertyToID("_HitFlash");
         const float StrikeHold = .055f, StrikeReturn = .24f;
         const float GatherDuration = .60f;
         Bounds restingBounds;
@@ -206,7 +207,7 @@ namespace DogLife
             if (flyingSword) flyingSword.Release();
         }
 
-        // The line also defines the hit volume. Change only its rendering and sample its world-space arc.
+        // 생성한 리본의 실제 곡선과 단면을 PlayerWeapons의 판정에서도 사용합니다.
         internal static bool TryDrawSword(Component wielder, InventoryWeapon weapon, LineRenderer arc, int step, bool guided = false)
         {
             if (weapon.weaponCategory != InventoryWeapon.WeaponCategory.Sword ||
@@ -383,6 +384,8 @@ namespace DogLife
             var glide = Vector3.ClampMagnitude(localVelocity / Mathf.Max(.1f, motor.moveSpeed), 1f);
             var dashDirection = motion.InverseTransformDirection(motor.DashDirection);
             particleBody.GetPropertyBlock(particleProperties);
+            // 몸을 숨기지 않고 표면과 털에 동일한 짧은 피격 섬광을 전달합니다.
+            particleProperties.SetFloat(HitFlash, health ? health.BodyHitFlash : 0);
             // 흩어지는 양에 맞춰 표면을 해체하고, 모일 때 같은 순서로 복원합니다.
             particleProperties.SetFloat(DashSurfaceHidden,
                 scatter);

@@ -27,7 +27,9 @@ namespace DogLife
         // 인벤토리는 현재 게임 씬에 하나만 두고, 열린 상태도 해당 인스턴스에서 읽습니다.
         public static SkillWindow Instance { get; private set; }
         public static bool IsOpen => Instance && Instance.opened;
-        public static bool BlocksGameplayInput => SeasonDemoWeaponChoice.IsOpen || SeasonTrialRecords.IsOpen || IsOpen || RelicDraftUI.IsOpen || Time.frameCount == inputConsumedFrame || GameSettingsWindow.BlocksGameplayInput || EconomyWindow.BlocksInput;
+        // 새 소지품 창은 이동을 허용하고 공격·마우스 조준만 차단합니다. 다른 메뉴의 잠금은 유지합니다.
+        public static bool BlocksMovementInput => SeasonDemoWeaponChoice.IsOpen || SeasonTrialRecords.IsOpen || IsOpen || RelicDraftUI.IsOpen || Time.frameCount == inputConsumedFrame || GameSettingsWindow.BlocksGameplayInput || EconomyWindow.BlocksInput;
+        public static bool BlocksGameplayInput => ValleyInventory.BlocksInput || BlocksMovementInput;
         static int inputConsumedFrame = -1;
         public int SelectedSlot {get;private set;}
         public SkillCard Selected { get; private set; }

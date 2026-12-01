@@ -22,10 +22,13 @@ namespace DogLife
             if(healingPotions==int.MaxValue||!Spend(price))return false;
             healingPotions++;return true;
         }
-        public bool TryUseHealingPotion(out string message)
+        public bool TryUseHealingPotion(out string message, bool fromInventory=false)
         {
             message="지금은 물약을 사용할 수 없습니다.";
-            if(!inventory||BossCinematicUI.Hidden||StoryBook.BlocksInput||GameSettingsWindow.IsOpen||EconomyWindow.BlocksInput||SkillWindow.BlocksGameplayInput||SeasonLoadingScreen.IsLoading||Time.timeScale<=0)return false;
+            // 가방 안의 물약 클릭만 허용하며 다른 창·연출·사망·쿨타임 제한은 그대로 적용합니다.
+            bool inventoryUse=fromInventory&&ValleyInventory.IsOpen&&ValleyInventory.Instance.economy==this;
+            bool inputBlocked=inventoryUse?SkillWindow.BlocksMovementInput:SkillWindow.BlocksGameplayInput;
+            if(!inventory||BossCinematicUI.Hidden||StoryBook.BlocksInput||GameSettingsWindow.IsOpen||EconomyWindow.BlocksInput||inputBlocked||SeasonLoadingScreen.IsLoading||Time.timeScale<=0)return false;
             var hp=inventory.GetComponent<CombatHealth>();
             if(!hp||hp.Dead||hp.RecoveryBlocked)return false;
             if(healingPotions<=0){message="회복 물약이 없습니다.";return false;}

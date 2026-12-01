@@ -2,12 +2,14 @@ using UnityEngine;
 namespace DogLife
 {
     [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
-    // 카메라 기준 3D 걷기, 달리기, 웅크리기와 대시를 처리합니다.
+    // 카메라 기준 이동, 고정 높이 점프, 웅크리기와 대시를 처리합니다.
     public sealed partial class PlayerMotor : MonoBehaviour
     {
         public float moveSpeed = 4, dashSpeed = 12;
         [Range(.1f, 1f), Tooltip("달리기 속도 대비 기본 걷기 속도 비율")]
         public float walkSpeedMultiplier = .5f;
+        [Min(.1f), Tooltip("Space를 한 번 눌렀을 때 도약하는 높이. 누른 시간과 관계없습니다.")]
+        public float jumpHeight = 1.1f;
         public bool SprintHeld { get; set; }
         public bool IsSprinting => SprintHeld && !Crouching && !IsDashing && !IsKnockedBack && !AttackMovementLocked && MoveInput.sqrMagnitude > .01f;
         public float dashDuration = .22f, dashCooldown = 5;
@@ -85,28 +87,42 @@ namespace DogLife
         }
         void Update() {
             if (!waterMovement) waterMovement = GetComponent<PlayerWaterMovement>();
-            if (SkillWindow.BlocksGameplayInput) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
+            if (SkillWindow.BlocksMovementInput) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
             if (!readInput) return;
-            if (Cursor.lockState != CursorLockMode.Locked) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
+            // 소지품을 조작하는 커서는 자유롭게 두면서 키보드 이동은 계속 받습니다.
+            if (Cursor.lockState != CursorLockMode.Locked && !ValleyInventory.IsOpen) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
             MoveInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             // 도끼처럼 이동이 잠긴 공격도 뒤로 입력하면 접근 보정부터 취소합니다.
             if(approachCollider&&Vector3.Dot(MoveDirection,approachDirection)<-.05f)CancelMeleeApproach();
             bool crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
             if (!crouchHeld) suppressCrouchUntilRelease = false;
-            // Shift는 누르는 동안 달리기, Space와 우클릭은 기존 대시를 사용합니다.
-            SprintHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(1)) RequestDash();
+            // 기본 이동은 Inspector의 속도를 사용하고 Shift는 누른 순간 한 번 대시합니다.
+            SprintHeld = false;
+            if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift)) RequestDash();
             if (AttackMovementLocked) { MoveInput = Vector2.zero; ClearJumpInput(); return; }
             SetCrouching(crouchHeld && !suppressCrouchUntilRelease);
-            // 수중에서도 Space를 대시로 통일하며 자동 부력은 물 이동 컴포넌트가 처리합니다.
+            // 누르고 있는 시간은 점프 높이·재발동에 영향을 주지 않으며 우클릭은 사용하지 않습니다.
+            if (Input.GetKeyDown(KeyCode.Space)) RequestJump();
             if (waterMovement) waterMovement.AscendHeld = false;
         }
-        // 기존 진단 스크립트 호출 호환용입니다. 게임에서 점프는 더 이상 발생하지 않습니다.
-        public void RequestJump() { }
+        public void RequestJump()
+        {
+            var health = GetComponent<CombatHealth>();
+            if (!isActiveAndEnabled || !body || body.isKinematic || SkillWindow.BlocksMovementInput ||
+                (health && health.Dead) || !Grounded || IsDashing || IsKnockedBack || IsMantling ||
+                AttackPostureLocked || AttackMovementLocked || (waterMovement && waterMovement.Submerged)) return;
+            if (!StandForAction()) return;
+            CancelMeleeApproach(); stepExpires = 0;
+            // 중력과 목표 높이로 초기 속도만 정합니다. 키를 떼도 상승 속도를 잘라내지 않습니다.
+            var velocity = body.linearVelocity;
+            velocity.y = Mathf.Sqrt(2 * Mathf.Max(.01f, -Physics.gravity.y) * jumpHeight);
+            body.linearVelocity = velocity;
+            Grounded = false;
+        }
         public void ReleaseJump() { if(waterMovement)waterMovement.AscendHeld=false; }
         public bool RequestDash() {
             var health=GetComponent<CombatHealth>();
-            if (!isActiveAndEnabled || SkillWindow.BlocksGameplayInput || (health&&health.Dead) || IsKnockedBack || IsMantling) return false;
+            if (!isActiveAndEnabled || SkillWindow.BlocksMovementInput || (health&&health.Dead) || IsKnockedBack || IsMantling) return false;
             // 대시는 현재 자세를 유지합니다. 앉기 키를 떼기 전까지 낮은 몸통과 자세로 이동합니다.
             if (Time.time < nextDash) return false;
             // 대시가 실제 발동할 때 타격 슬로만 해제합니다. 재발동 시각은 유지합니다.

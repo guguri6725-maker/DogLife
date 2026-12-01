@@ -8,6 +8,8 @@ namespace DogLife
     {
         public float maxHealth = 30;
         public bool player, practiceTarget;
+        [Tooltip("사망 연출이 마지막 자세를 유지하는 대상만 사용합니다.")]
+        public bool keepBodyOnDeath;
         [NonSerialized] public bool invulnerable;
         // 보스 연출 중에는 외부 회복 호출로 플레이어 체력이 초기화되지 않게 합니다.
         public bool RecoveryBlocked { get; set; }
@@ -36,6 +38,10 @@ namespace DogLife
         MaterialPropertyBlock block;
         float flashUntil;
         bool flashApplied;
+        float bodyHitAt = float.NegativeInfinity;
+        // 영혼 몸체는 명중 슬로와 관계없이 짧게 밝아진 뒤 원래 털색으로 돌아옵니다.
+        public float BodyHitFlash => 1 - Mathf.SmoothStep(0, 1,
+            Mathf.InverseLerp(.035f, .16f, Time.unscaledTime - bodyHitAt));
         [SerializeField,Min(0),Tooltip("플레이어 피격 후 깜빡임과 무적이 함께 유지되는 시간")] private float playerHitInvulnerability=.7f;
         [SerializeField,Min(.03f)] private float playerBlinkInterval=.08f;
         Renderer[] blinkRenderers;
@@ -88,7 +94,11 @@ namespace DogLife
                 && guardian.IsWeakspot(contact.Value)) { amount *= guardian.weakspotMultiplier; emphasized = true; }
             float beforeDamage=Current;
             Current = Mathf.Max(Mathf.Min(minimumHealth, Current), Current - amount);
-            if (Current < beforeDamage) Damaged?.Invoke(beforeDamage - Current);
+            if (Current < beforeDamage)
+            {
+                bodyHitAt = Time.unscaledTime;
+                Damaged?.Invoke(beforeDamage - Current);
+            }
             // 사망·페이즈 전환으로 체력이 바뀌기 전에 실제 감소량을 확정합니다.
             DamageNumber.Show(this,beforeDamage-Current,numberPoint,emphasized,numberGroup);
             if(player&&Current<beforeDamage)GameAudio.Variant("Hurt",transform.position,.85f);
@@ -107,7 +117,7 @@ namespace DogLife
             }
             GrantReward();Died?.Invoke();
             if (practiceTarget) restoreAt = Time.time + 2;
-            else if (!player) gameObject.SetActive(false);
+            else if (!player && !keepBodyOnDeath) gameObject.SetActive(false);
         }
         // 물약은 현재 체력만 회복하며 피격 무적이나 상태 효과를 초기화하지 않습니다.
         public bool TryHeal(float amount)
@@ -117,7 +127,7 @@ namespace DogLife
         }
         public void Restore() {
             if(player && RecoveryBlocked)return;
-            Current = maxHealth;phaseTransitionPending=false;awaitingFinalHit=false;invulnerableUntil=0;frostProtectionUntil=0;FrostProtectionPaused=false;EndBlink(); }
+            Current = maxHealth;phaseTransitionPending=false;awaitingFinalHit=false;invulnerableUntil=0;frostProtectionUntil=0;FrostProtectionPaused=false;bodyHitAt=float.NegativeInfinity;EndBlink(); }
         public void RestoreCheckpoint(float current,float maximum)
         {
             if(player && RecoveryBlocked)return;
@@ -136,13 +146,16 @@ namespace DogLife
             if(!phaseTransitionPending)return;
             phaseTransitionPending=false;invulnerable=false;Current=0;EndBlink();GrantReward();Died?.Invoke();
             // 연출 보스는 마지막 자세의 시체를 보존할 수 있습니다.
-            if(!player&&!keepBody)gameObject.SetActive(false);
+            if(!player&&!keepBody&&!keepBodyOnDeath)gameObject.SetActive(false);
         }
         // 실패한 전장 전체 즉사 기믹 전용입니다. 일반 공격은 Damage를 사용합니다.
-        public void FatalDamage(){if(Dead)return;Current=0;phaseTransitionPending=false;EndBlink();GrantReward();Died?.Invoke();if(!player)gameObject.SetActive(false);}
+        public void FatalDamage(){if(Dead)return;Current=0;phaseTransitionPending=false;EndBlink();GrantReward();Died?.Invoke();if(!player&&!keepBodyOnDeath)gameObject.SetActive(false);}
         void BeginBlink()
         {
-            EndBlink();blinkRenderers=GetComponentsInChildren<Renderer>(true);
+            EndBlink();
+            // 이 몸체는 셰이더의 피격 섬광을 사용합니다. 무적 시간은 그대로 유지합니다.
+            if (TryGetComponent<PlayerSpiritVisual>(out var spirit) && spirit.isActiveAndEnabled) return;
+            blinkRenderers=GetComponentsInChildren<Renderer>(true);
             previousHidden=new bool[blinkRenderers.Length];
             for(int i=0;i<blinkRenderers.Length;i++)previousHidden[i]=blinkRenderers[i].forceRenderingOff;
             blinking=true;blinkHidden=false;
@@ -161,7 +174,7 @@ namespace DogLife
             if(hidden==blinkHidden)return;blinkHidden=hidden;
             for(int i=0;i<blinkRenderers.Length;i++)if(blinkRenderers[i])blinkRenderers[i].forceRenderingOff=previousHidden[i]||hidden;
         }
-        void OnDisable(){EndBlink();invulnerableUntil=0;frostProtectionUntil=0;FrostProtectionPaused=false;}
+        void OnDisable(){EndBlink();invulnerableUntil=0;frostProtectionUntil=0;FrostProtectionPaused=false;bodyHitAt=float.NegativeInfinity;}
         public void ApplyDot() { if (isActiveAndEnabled) StartCoroutine(Dot()); }
         // 1초 간격으로 세 번 지속 피해를 줍니다.
         System.Collections.IEnumerator Dot()

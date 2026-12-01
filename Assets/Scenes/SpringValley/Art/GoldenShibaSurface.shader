@@ -5,6 +5,7 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
         _Ember ("Shadow amber", Color) = (.43,.235,.16,1)
         _Amber ("Honey", Color) = (1,.655,.41,1)
         _Light ("Gold glints", Color) = (1,.875,.665,1)
+        [HideInInspector] _HitFlash ("Hit flash", Range(0,1)) = 0
         _GrainSize ("Grain radius", Range(.001,.01)) = .0032
         _Density ("Opacity", Range(.1,1.5)) = .9
         _SurfaceOpacity ("Surface Opacity", Range(0,1)) = 1
@@ -135,7 +136,7 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
                 // 사망 시 입자와 같은 시점에 표면도 서서히 사라집니다.
                 float noise=frac(52.9829189*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715))));
                 clip(i.tint.a-noise-.001);
-                half4 c=half4(i.tint.rgb,1);
+                half4 c=half4(shibaHitFlash(i.tint.rgb),1);
                 UNITY_APPLY_FOG(i.fogCoord,c);return c;
             }
             ENDCG

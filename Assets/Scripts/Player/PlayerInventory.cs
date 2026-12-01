@@ -63,6 +63,13 @@ namespace DogLife
             if(!item)return false;
             EnsureInstances();ownedWeapons.Add(item);instanceIds.Add(System.Guid.NewGuid().ToString("N"));Changed?.Invoke();return true;
         }
+        public bool RestoreWorldWeapon(InventoryWeapon item, string id)
+        {
+            // 내려놓은 무기의 고유 ID를 유지하며 자동 장착이나 복제를 하지 않습니다.
+            EnsureInstances();
+            if(!item||string.IsNullOrEmpty(id)||instanceIds.Contains(id))return false;
+            ownedWeapons.Add(item);instanceIds.Add(id);Changed?.Invoke();return true;
+        }
         public bool Equip(InventoryWeapon item)
         {
             int index=item?ownedWeapons.IndexOf(item):-1;

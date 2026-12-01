@@ -1,3 +1,9 @@
+// 표면과 털이 같은 피격 색을 사용하며 평소 색과 투명도는 그대로 유지합니다.
+float _HitFlash;
+float3 shibaHitFlash(float3 colour)
+{
+    return lerp(colour, float3(1.15,1.12,1.06), saturate(_HitFlash)*.92);
+}
 // 원래 자세의 좌표로 무늬를 계산하므로 걸을 때 몸통과 털의 색이 함께 움직입니다.
 float shibaPatch(float3 p,float3 centre,float3 radius)
 {

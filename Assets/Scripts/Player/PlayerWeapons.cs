@@ -9,12 +9,26 @@ namespace DogLife
         public Transform leftWeaponSocket;
         public Transform GetWeaponSocket(InventoryWeapon item)=>item&&item.weaponCategory==InventoryWeapon.WeaponCategory.Bow&&leftWeaponSocket?leftWeaponSocket:weaponSocket;
         public Camera aimCamera;
+        [Tooltip("화면 중앙 십자 조준점과 투사체·근접 공격 방향을 맞춥니다.")]
+        public bool screenCenterAim;
         public bool readInput = true;
         public Vector3 AimDirection { get; private set; } = Vector3.forward;
         public Vector3 AimPoint { get; private set; }
         [SerializeField] private float aimDistance=100f;
         bool hasAimPoint;
         readonly RaycastHit[] aimHits=new RaycastHit[64];
+        public Ray WeaponAimRay
+        {
+            get
+            {
+                if (!aimCamera) return new Ray(transform.position + Vector3.up, AimDirection);
+                // 중앙 조준점을 쓰는 씬은 실제 렌더링된 카메라 중심을 함께 사용합니다.
+                if (screenCenterAim) return aimCamera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
+                var control = aimCamera.GetComponent<PlayerCamera>();
+                return control && control.enabled ? control.WeaponAimRay
+                    : aimCamera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
+            }
+        }
         readonly Collider[] meleeHits=new Collider[64];
         readonly HashSet<CombatHealth> meleeDamaged=new HashSet<CombatHealth>();
         // 주 궤적의 좌표와 두께를 판정에서도 공유합니다. 잔상/파편은 피해를 주지 않습니다.
@@ -24,13 +38,18 @@ namespace DogLife
         public void ApplyVisibleMelee(InventoryWeapon equipped,Vector3 origin,LineRenderer shape,bool sweep,float damageScale,LineRenderer impact=null)
         {
             LastMeleeHit=false;LastMeleeTarget=null;meleeDamaged.Clear();
+            var spiritRibbon=shape.GetComponentInChildren<SpiritSwordRibbon>();
             for(int i=1;i<shape.positionCount;i++)
             {
                 Vector3 a=shape.GetPosition(i-1),b=shape.GetPosition(i);
                 float u=(i-.5f)/(shape.positionCount-1);
                 float radius=Mathf.Max(.015f,shape.widthCurve.Evaluate(u)*shape.widthMultiplier*.5f);
+                float innerRadius=radius;
+                // 영혼 검은 실제로 보이는 확장 곡선·폭을 사용합니다. 다른 무기는 기존 판정입니다.
+                if(spiritRibbon)spiritRibbon.GetHitSegment(i,out a,out b,out radius);
                 DamageSegment(equipped,origin,a,b,radius,damageScale);
-                if(sweep)DamageSegment(equipped,origin,origin,b,radius,damageScale);
+                // 가까운 부채꼴은 기존 두께를 유지해 뒤쪽까지 판정이 커지는 것을 막습니다.
+                if(sweep)DamageSegment(equipped,origin,origin,b,innerRadius,damageScale);
             }
             if(impact)
             {
@@ -119,9 +138,7 @@ namespace DogLife
         {
             if(readInput&&aimCamera)
             {
-                // 화면 반동이 다음 타격의 실제 조준 방향으로 누적되지 않게 합니다.
-                var control=aimCamera.GetComponent<PlayerCamera>();
-                var ray=control&&control.enabled?control.WeaponAimRay:aimCamera.ViewportPointToRay(new Vector3(.5f,.5f,0));
+                var ray=WeaponAimRay;
                 var target=ray.GetPoint(aimDistance);
                 int count=Physics.RaycastNonAlloc(ray,aimHits,aimDistance,~0,QueryTriggerInteraction.Collide);
                 // 포화 시에는 전체 결과를 사용해 가까운 벽/적을 놓치지 않습니다.
@@ -141,8 +158,7 @@ namespace DogLife
         public Vector3 GetProjectileDirection(Vector3 origin)
         {
             RefreshAimDirection();
-            var control=aimCamera?aimCamera.GetComponent<PlayerCamera>():null;
-            var rayForward=control&&control.enabled?control.AimRotation*Vector3.forward:aimCamera?aimCamera.transform.forward:AimDirection;
+            var rayForward=WeaponAimRay.direction;
             var delta=hasAimPoint?AimPoint-origin:rayForward;
             // A wall between the shoulder camera and the player must not turn a shot backwards.
             if(delta.sqrMagnitude<.001f||Vector3.Dot(delta,rayForward)<=0)return rayForward.normalized;
@@ -163,12 +179,10 @@ namespace DogLife
             var direction = Vector3.ProjectOnPlane(point - transform.position, Vector3.up);
             if(aimCamera)
             {
-                var control=aimCamera.GetComponent<PlayerCamera>();
-                var forward=control&&control.enabled?control.AimRotation*Vector3.forward:aimCamera.transform.forward;
-                var view=Vector3.ProjectOnPlane(forward,Vector3.up).normalized;
-                // 가까운 벽의 조준점 때문에 몸이 옆으로 꺾이지 않도록 모든 무기의 정면은 시점을 따릅니다.
-                // 투사체는 GetProjectileDirection에서 별도로 AimPoint를 향합니다.
-                if(view.sqrMagnitude>.01f)direction=view;
+                var view=Vector3.ProjectOnPlane(WeaponAimRay.direction,Vector3.up).normalized;
+                // 어깨 시점의 좌우 차이를 보정하되, 발밑·등 뒤의 벽 때문에 검이 뒤로 꺾이지 않게 합니다.
+                bool forwardTarget=direction.sqrMagnitude>.04f&&Vector3.Dot(direction.normalized,view)>.2f;
+                if(view.sqrMagnitude>.01f&&(!screenCenterAim||!forwardTarget))direction=view;
             }
             if (direction.sqrMagnitude < .001f) return;
             AimDirection = direction.normalized;

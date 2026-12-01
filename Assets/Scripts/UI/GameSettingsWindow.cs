@@ -66,7 +66,8 @@ namespace DogLife
         void UpdateLauncher()
         {
             foreach(var button in GetComponentsInChildren<Button>(true))
-                if(button.name=="Open Settings")button.gameObject.SetActive(!FindFirstObjectByType<TitleScreen>());
+                // 새 계곡 HUD는 설정 바로가기를 표시하지 않고 Esc 메뉴만 유지합니다.
+                if(button.name=="Open Settings")button.gameObject.SetActive(!FindFirstObjectByType<TitleScreen>()&&!FindFirstObjectByType<ValleyHUD>());
                 else if(button.name=="ReturnTitle")button.gameObject.SetActive(!FindFirstObjectByType<TitleScreen>());
         }
         void SceneChanged(Scene oldScene,Scene newScene){if(IsOpen)Close();UpdateLauncher();}
@@ -90,7 +91,7 @@ namespace DogLife
                 }
                 renderScale.enabled=WorldRenderScale.Scale<.999f;
             }
-            if(!SeasonTrialRecords.IsOpen&&!SeasonLoadingScreen.IsLoading&&!StoryBook.BlocksInput&&!SkillWindow.IsOpen&&!EconomyWindow.BlocksInput&&(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.F10)))Toggle();
+            if(!ValleyInventory.BlocksInput&&!SeasonTrialRecords.IsOpen&&!SeasonLoadingScreen.IsLoading&&!StoryBook.BlocksInput&&!SkillWindow.IsOpen&&!EconomyWindow.BlocksInput&&(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.F10)))Toggle();
             if(AwaitingConfirmation)
             {
                 float remaining=deadline-Time.unscaledTime;

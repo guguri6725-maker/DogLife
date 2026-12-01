@@ -10,6 +10,7 @@ namespace DogLife
         [Min(0)] public float nearShake = .07f;
         [Min(1)] public float shakeDistance = 40f;
         public BoxCollider bossGround;
+        public ForestGuardianEncounter encounter;
         [Range(0, 1)] public float distantShakeRatio = .3f;
         readonly RaycastHit[] hits = new RaycastHit[32];
         readonly float[] lastContact = { -100, -100, -100, -100 };
@@ -20,6 +21,8 @@ namespace DogLife
         public void GuardianFootContact(AnimationEvent contact)
         {
             if (!isActiveAndEnabled || contact.animatorClipInfo.weight < .5f) return;
+            // 멈춘 자세와 걷기 전환 잔여 프레임에서는 발소리·진동을 반복하지 않습니다.
+            if (encounter && !encounter.Walking) return;
             Land(contact.intParameter);
         }
 

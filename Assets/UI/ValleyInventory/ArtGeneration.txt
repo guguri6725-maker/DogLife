@@ -1,0 +1,17 @@
+Valley inventory art — 2026-12-01
+Created with the built-in image_gen tool; transparent PNG originals are stored in this folder.
+Reference: approved inventory concept exec-f5edca14-1727-4f31-beb6-8498fade7a67.png.
+Weapon shape references: Assets/Textures/UI/WeaponIcons/SynthDogSword.png and SynthDogBow.png.
+
+LeatherPanel.png prompt:
+Create a production game UI texture asset matching the inventory panels in the reference. One SINGLE square empty panel, full front view, centered filling 97% of a square 1024x1024 canvas, genuinely transparent outside. Thin elegant aged bronze/pewter double metal rim, subtly polished worn corners, inward rounded rectangular corners, small curled metal folded corners exactly like the reference. Flat very dark warm brown leather center, restrained fine grain and soft vignette, no symbols, no slots, NO text, no objects, no highlights inside. Edges about 25px wide, corners 55px. Uniform flat interior intended for nine slice stretching. Match the reference panel material, no giant decorative flourishes. Output only the panel asset.
+
+SpiritItems.png prompt:
+Production game inventory icon sprite sheet on TRUE TRANSPARENT background, wide 1536x512 canvas. Exactly THREE equal 512x512 columns: left a red healing potion bottle, center the referenced ivory bone sword, right the referenced ivory bone bow. Each object entirely contained in its column with generous 30px margin. No text, no UI, no rectangles, no ground, no labels. Potion squat blown glass round flask, ruby red healing liquid, cork, simple leather neck band. Sword UPRIGHT vertical blade pointing up, rounded triple-lobed pommel bottom; reproduce the reference's exact distinctive asymmetric scalloped bone blade and lobed hooked guard, wrapped ivory grip. Bow UPRIGHT vertical, reproduce exact organic split bone limbs, hooked joints, lobed tips, wrapped grip and delicate bowstring, NO arrow. Weapon material warm ivory bone with subtle amber/orange luminous rim, NOT blue, NOT steel, NOT wood. Hand painted realistic fantasy inventory art with restrained soft shadow only directly on each item, sharply readable at small size. Potion fills about 65% column height, sword 90%, bow 90%; sword narrow silhouette, bow wide silhouette.
+
+EquipmentGhosts.png prompt:
+A production fantasy inventory empty-equipment-slot placeholder atlas. Transparent background, exactly 6 equal square cells in one horizontal row, 1536x256. Each cell centered with 35% empty margins. From left to right: soft medieval wide-brim leather hat; sleeveless leather chest armor; trousers; pair of leather gloves; pair of leather boots; simple ring with round plain stone. Very faint single-color warm gray-beige silhouettes with subtle painterly shading, intentionally low contrast, no jewels, no text, no labels, no frame, no background or scene. Minimal shapes readable in small empty slots, earthy restrained realistic medieval RPG interface. Alpha outside the silhouettes truly transparent.
+
+Implementation:
+UI objects, RectTransforms, artwork references, controller references, close-button event and equipment slots were authored directly in the scene through native Unity MCP tools. The scripts only handle state, input, drag/drop and preview rendering. No runtime UI construction is used.
+The preview mesh is a scene-authored copy of Golden Shiba Spirit with a dedicated camera and RenderTexture. It renders at 30 Hz only while the inventory is open.

@@ -5,6 +5,7 @@ Shader "DogLife/Spring Valley/Golden Shiba"
         _Ember ("Shadow amber", Color) = (.43,.235,.16,1)
         _Amber ("Honey", Color) = (1,.655,.41,1)
         _Light ("Gold glints", Color) = (1,.875,.665,1)
+        [HideInInspector] _HitFlash ("Hit flash", Range(0,1)) = 0
         _GrainSize ("Grain radius", Range(.001,.01)) = .0032
         _FurLength ("Fur Length", Range(.005,.06)) = .025
         _FurWidth ("Fur Width", Range(.0005,.004)) = .0013
@@ -179,7 +180,7 @@ Shader "DogLife/Spring Valley/Golden Shiba"
                 mask=lerp(mask,1-smoothstep(.45,1,dot(i.uv,i.uv)),i.eyeParticle);
                 // 밑동은 어둡고 끝은 밝게 하여 털의 길이 방향을 드러냅니다.
                 float shading=lerp(1,lerp(.8,1.12,along),_FurContrast);
-                half4 c=half4(i.tint.rgb*shading,saturate(i.tint.a)*mask);
+                half4 c=half4(shibaHitFlash(i.tint.rgb*shading),saturate(i.tint.a)*mask);
                 UNITY_APPLY_FOG(i.fogCoord,c);return c;
             }
             ENDCG

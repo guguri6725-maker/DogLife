@@ -12,6 +12,8 @@ namespace DogLife
         public Transform[] limbBones = new Transform[12];
         public ForestGuardianTargetSlam slam;
         public ForestGuardianCoreLaser coreLaser;
+        public ForestGuardianRoar roar;
+        public ForestGuardianEncounter encounter;
         public ForestGuardianFootfall footfall;
         public BoxCollider arena;
         public LineRenderer warning, leftScrape, rightScrape;
@@ -52,6 +54,9 @@ namespace DogLife
         Vector3 origin, heading, previousRoot;
         float elapsed, nextCharge, distance, travelled, animatorSpeed, rootGroundOffset, brakeStart, brakeTravel, nextScrape;
         bool locked, contactedPlayer, plannedWall;
+        float suspendedUntil;
+        // 다른 패턴의 회복 동작이 끝나기 전에는 돌진을 시작하지 않습니다.
+        public void SuspendUntil(float until) { suspendedUntil = Mathf.Max(suspendedUntil, until); }
 
         void Awake()
         {
@@ -68,7 +73,9 @@ namespace DogLife
 
         public bool TryBegin()
         {
-            if (Active || !player || !body || !animator || !slam || slam.IsAttacking
+            if (encounter && !encounter.CanAttack) return false;
+            if (!isActiveAndEnabled || Active || !player || !body || !animator || !slam || slam.IsAttacking
+                || (roar && roar.Active) || Time.time < suspendedUntil
                 || (coreLaser && (coreLaser.Active || !coreLaser.ReadyForOtherPattern))
                 || (hitResponse && hitResponse.Staggered) || (health && health.Dead)
                 || (playerHealth && playerHealth.Dead) || !InsideArena(player.position, 0)) return false;
@@ -83,6 +90,7 @@ namespace DogLife
             rootGroundOffset = origin.y - ground.y;
             distance = TravelLimit(Mathf.Min(maximumTravel, toward.magnitude - 4.5f), out plannedWall);
             if (distance < 5) return false;
+            if (encounter) encounter.BeginAttack();
             poseBones = body.GetComponentsInChildren<Transform>();
             positions = new Vector3[poseBones.Length]; rotations = new Quaternion[poseBones.Length];
             for (int i = 0; i < poseBones.Length; i++)
@@ -110,11 +118,14 @@ namespace DogLife
             { if (Active) Finish(); return; }
             if (!Active)
             {
-                if (Time.time < nextCharge || (slam && slam.IsAttacking) || (coreLaser && coreLaser.Active)
+                if (encounter && !encounter.CanAttack) return;
+                if (Time.time < nextCharge || Time.time < suspendedUntil || (roar && roar.Active)
+                    || (slam && slam.IsAttacking) || (coreLaser && coreLaser.Active)
                     || (hitResponse && hitResponse.Staggered)) return;
                 var toward = Vector3.ProjectOnPlane(player.position - transform.position, Vector3.up);
                 if (toward.magnitude < minimumRange || toward.magnitude > maximumRange || !InsideArena(player.position, 0)) return;
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(toward), aimTurnSpeed * Time.deltaTime);
+                // 일반 추적 때의 몸 회전은 Encounter만 담당합니다.
+                if (!encounter) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(toward), aimTurnSpeed * Time.deltaTime);
                 TryBegin(); return;
             }
             elapsed += Time.deltaTime;
@@ -425,15 +436,17 @@ namespace DogLife
         {
             RestorePose(); State = Phase.Idle; elapsed = 0; pendingContact = -1;
             HideVisuals(); CompletedCharges++;
-            if (animator) { animator.speed = animatorSpeed; animator.CrossFadeInFixedTime("Heavy Walk", .3f, 0, 0); }
+            if (animator) { animator.speed = animatorSpeed; if (encounter) encounter.ResumeLocomotion(); else animator.CrossFadeInFixedTime("Heavy Walk", .3f, 0, 0); }
             nextCharge = Time.time + cooldown;
             if (slam) slam.SuspendUntil(Time.time + .6f);
             if (coreLaser) coreLaser.SuspendUntil(Time.time + 1.2f);
+            if (roar) roar.SuspendUntil(Time.time + 1.2f);
             poseBones = null;
         }
         void HideVisuals()
         { if (warning) warning.enabled = false; if (leftScrape) leftScrape.enabled = false; if (rightScrape) rightScrape.enabled = false; }
         static float Smooth(float t) { t = Mathf.Clamp01(t); return t * t * t * (t * (t * 6 - 15) + 10); }
-        void OnDisable() { if (Active) Finish(); else HideVisuals(); }
+        public void CancelAttack() { if (Active) Finish(); else HideVisuals(); }
+        void OnDisable() { CancelAttack(); }
     }
 }

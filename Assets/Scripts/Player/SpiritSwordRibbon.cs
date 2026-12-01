@@ -3,8 +3,7 @@ using UnityEngine.Rendering;
 
 namespace DogLife
 {
-    // The hit line remains the single source of timing and gameplay geometry.
-    // This world-space strip has its own cross-section so its lip stays smooth on camera turns.
+    // 펼쳐진 검격의 중심선과 단면 폭을 렌더링·피해 판정이 함께 사용합니다.
     internal sealed class SpiritSwordRibbon : MonoBehaviour
     {
         static readonly int Sweep = Shader.PropertyToID("_Sweep");
@@ -17,6 +16,7 @@ namespace DogLife
         PlayerSpiritVisual owner;
         ParticleSystem sparks;
         Vector3[] points;
+        float[] hitRadii;
         Color coral, glint;
         float width, initialAlpha;
         int step, emitted, grainCount;
@@ -59,6 +59,7 @@ namespace DogLife
         void BuildStrip(LineRenderer arc)
         {
             points = new Vector3[arc.positionCount];
+            hitRadii = new float[arc.positionCount];
             arc.GetPositions(points);
             var centre = Vector3.zero;
             foreach (var p in points) centre += p;
@@ -84,6 +85,8 @@ namespace DogLife
                 var outward = Vector3.Cross(planeNormal, tangent);
                 if (Vector3.Dot(outward, points[i] - centre) < 0) outward = -outward;
                 float section = width * widthCurve.Evaluate(u);
+                // 아래 단면의 가장 먼 모서리(.455, .275)를 포함하는 작은 판정 여유입니다.
+                hitRadii[i] = section * .54f;
                 for (int j = 0; j < rows; j++)
                 {
                     float v = j / (float)(rows - 1);
@@ -101,6 +104,13 @@ namespace DogLife
             mesh = new Mesh { name = "Spirit sword crescent", vertices = verts, uv = uv, triangles = tris };
             mesh.UploadMeshData(true);
             gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+        }
+
+        internal void GetHitSegment(int index, out Vector3 from, out Vector3 to, out float radius)
+        {
+            from = points[index - 1]; to = points[index];
+            // 플레이어 검의 가장자리에 기존보다 15cm 여유를 더해 살짝 걸친 적도 맞습니다.
+            radius = Mathf.Max(hitRadii[index - 1], hitRadii[index]) + .175f;
         }
 
         void LateUpdate()

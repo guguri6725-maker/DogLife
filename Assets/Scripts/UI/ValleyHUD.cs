@@ -1,0 +1,211 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace DogLife
+{
+    // 디자인과 참조는 Hierarchy/Inspector에 보관하고 이 컴포넌트는 상태만 갱신합니다.
+    public sealed class ValleyHUD : MonoBehaviour
+    {
+        [Header("게임 상태")]
+        public CombatHealth playerHealth, bossHealth;
+        public ValleyMana mana;
+        public PlayerMotor motor;
+        public PlayerInventory inventory;
+        public RunEconomy economy;
+        public ForestGuardianEncounter encounter;
+        public Transform player, view;
+        [Header("하단 HUD")]
+        public CanvasGroup hudGroup, dashGroup, bossGroup;
+        public RawImage liquid;
+        public Text healthValue, manaValue, dashValue;
+        public Text[] potionCounts;
+        public RawImage weaponOne, weaponTwo;
+        public RawImage[] potionImages;
+        public ValleyInventory itemPresentation;
+        public CanvasGroup weaponOneGroup, weaponTwoGroup;
+        // 십자 모양과 중앙 배치는 Hierarchy에 두고 게임 조작 중에만 표시합니다.
+        public GameObject crosshair;
+        [Header("보스")]
+        public RectTransform bossFill, bossTrail;
+        [Header("지도와 나침반")]
+        public Camera mapCamera;
+        public RawImage mapImage;
+        public RectTransform mapPanel, mapMarker, compassStrip;
+        public CanvasGroup mapOverlayGroup;
+        public RawImage mapOverlayImage;
+        public RectTransform mapOverlayMarker;
+        public KeyCode mapKey = KeyCode.M;
+        public float compassPixelsPerDegree = 2;
+        Material runtimeLiquid, sourceLiquid;
+        float healthDisplay, manaDisplay, bossDisplay = 1, bossDelayed = 1, trailWait;
+        float waveKick, previousHealth = -1;
+        int lastHealth = -1, lastMana = -1, lastDash = -1;
+        readonly int[] lastPotions = { -1, -1, -1 };
+        bool mapReady, mapOpen;
+        public bool IsMapOpen => mapOpen;
+        InventoryWeapon lastOne, lastTwo;
+        static readonly int HealthFill = Shader.PropertyToID("_HealthFill");
+        static readonly int ManaFill = Shader.PropertyToID("_ManaFill");
+        static readonly int FlowTime = Shader.PropertyToID("_FlowTime");
+        static readonly int Agitation = Shader.PropertyToID("_Agitation");
+
+        void Awake()
+        {
+            // 지도는 Hierarchy의 별도 오버레이로 표시하며 기본 미니맵 크기는 유지합니다.
+            if (mapOverlayGroup) mapOverlayGroup.alpha = 0;
+            // 원본 머티리얼을 오염시키지 않고 HUD 인스턴스만 출렁이게 합니다.
+            if (liquid && liquid.material)
+            {
+                sourceLiquid = liquid.material;
+                runtimeLiquid = new Material(sourceLiquid);
+                liquid.material = runtimeLiquid;
+            }
+            if (bossGroup) bossGroup.alpha = 0;
+            if (dashGroup) dashGroup.alpha = 0;
+        }
+        IEnumerator Start()
+        {
+            // 인벤토리와 HUD가 같은 실제 영혼 무기·회복 물약 그림을 공유합니다.
+            if (itemPresentation && potionImages != null)
+                foreach (var image in potionImages)
+                    if (image) itemPresentation.PaintIcon(image, "healing-potion", new Vector2(50, 70));
+            // 지도는 시작할 때 한 번만 그립니다. 매 프레임 추가 카메라 렌더는 하지 않습니다.
+            if (mapCamera)
+            {
+                mapCamera.enabled = true;
+                yield return new WaitForEndOfFrame();
+                mapCamera.enabled = false;
+                mapReady = true;
+            }
+            healthDisplay = playerHealth ? Mathf.Clamp01(playerHealth.Current / Mathf.Max(1, playerHealth.maxHealth)) : 0;
+            manaDisplay = mana ? Mathf.Clamp01(mana.Current / Mathf.Max(1, mana.maximum)) : 0;
+        }
+        void LateUpdate()
+        {
+            float dt = Time.unscaledDeltaTime;
+            bool hidden = BossCinematicUI.Hidden || SeasonLoadingScreen.IsLoading || StoryBook.IsOpen;
+            if (hudGroup) hudGroup.alpha = hidden ? 0 : 1;
+            float hp = playerHealth ? Mathf.Clamp01(playerHealth.Current / Mathf.Max(1, playerHealth.maxHealth)) : 0;
+            float mp = mana ? Mathf.Clamp01(mana.Current / Mathf.Max(1, mana.maximum)) : 0;
+            if (previousHealth >= 0 && Mathf.Abs(hp - previousHealth) > .001f) waveKick = 1;
+            previousHealth = hp;
+            healthDisplay = Mathf.Lerp(healthDisplay, hp, 1 - Mathf.Exp(-dt * 9));
+            manaDisplay = Mathf.Lerp(manaDisplay, mp, 1 - Mathf.Exp(-dt * 9));
+            waveKick = Mathf.MoveTowards(waveKick, 0, dt * 1.8f);
+            if (runtimeLiquid)
+            {
+                runtimeLiquid.SetFloat(HealthFill, healthDisplay);
+                runtimeLiquid.SetFloat(ManaFill, manaDisplay);
+                runtimeLiquid.SetFloat(FlowTime, Time.unscaledTime);
+                runtimeLiquid.SetFloat(Agitation, waveKick + (motor && motor.IsDashing ? .5f : 0));
+            }
+            SetInteger(healthValue, playerHealth ? Mathf.CeilToInt(playerHealth.Current) : 0, ref lastHealth);
+            SetInteger(manaValue, mana ? Mathf.CeilToInt(mana.Current) : 0, ref lastMana);
+            // 인벤토리의 위→아래 세 칸을 HUD의 왼쪽→오른쪽 세 칸에 그대로 보여줍니다.
+            for (int slot = 0; slot < lastPotions.Length; slot++)
+            {
+                int count = itemPresentation ? itemPresentation.PotionCountInSlot(slot) : 0;
+                if (potionCounts != null && slot < potionCounts.Length && potionCounts[slot] && lastPotions[slot] != count)
+                    potionCounts[slot].text = count > 0 ? count.ToString() : "";
+                if (potionImages != null && slot < potionImages.Length && potionImages[slot]) potionImages[slot].enabled = count > 0;
+                lastPotions[slot] = count;
+            }
+            UpdateWeapons();
+            float dash = motor ? motor.DashRemaining : 0;
+            if (dashGroup) dashGroup.alpha = Mathf.MoveTowards(dashGroup.alpha, dash > 0 ? 1 : 0, dt * 8);
+            int tenth = Mathf.CeilToInt(dash * 10);
+            if (dashValue && lastDash != tenth) { lastDash = tenth; dashValue.text = dash > 0 ? (tenth * .1f).ToString("0.0") + "초" : ""; }
+
+            // 감지/추적 여부와 무관하게 '보스 지형 안'에 있을 때만 체력바를 보여줍니다.
+            bool inArena = encounter && encounter.PlayerInArena && bossHealth && !bossHealth.Dead && playerHealth && !playerHealth.Dead;
+            if (bossGroup) bossGroup.alpha = Mathf.MoveTowards(bossGroup.alpha, inArena && !hidden ? 1 : 0, dt * 7);
+            float boss = bossHealth ? Mathf.Clamp01(bossHealth.Current / Mathf.Max(1, bossHealth.maxHealth)) : 0;
+            if (boss < bossDisplay - .0001f) trailWait = Time.unscaledTime + .25f;
+            if (boss > bossDisplay || !inArena) bossDelayed = boss;
+            bossDisplay = boss;
+            if (Time.unscaledTime >= trailWait) bossDelayed = Mathf.MoveTowards(bossDelayed, boss, dt * .45f);
+            SetFill(bossFill, boss); SetFill(bossTrail, bossDelayed);
+            if (mapMarker && player && mapCamera)
+            {
+                // 카메라의 실제 투영을 사용해 지도 종횡비가 달라도 위치가 맞습니다.
+                var projected = mapCamera.WorldToViewportPoint(player.position);
+                var uv = new Vector2(Mathf.Clamp01(projected.x), Mathf.Clamp01(projected.y));
+                mapMarker.anchorMin = mapMarker.anchorMax = uv;
+                if (mapOverlayMarker) mapOverlayMarker.anchorMin = mapOverlayMarker.anchorMax = uv;
+            }
+            // 전투·이동·커서는 건드리지 않고 M으로 지도만 켜고 끕니다.
+            bool mapBlocked = hidden || SkillWindow.BlocksGameplayInput || (playerHealth && playerHealth.Dead);
+            if (mapBlocked) SetMapOpen(false);
+            else if (Input.GetKeyDown(mapKey)) SetMapOpen(!mapOpen);
+            if (mapOverlayGroup)
+                mapOverlayGroup.alpha = mapBlocked ? 0 : Mathf.MoveTowards(mapOverlayGroup.alpha, mapOpen ? 1 : 0, dt * 8);
+            if (mapOverlayImage) mapOverlayImage.enabled = mapReady;
+            if (mapImage) mapImage.enabled = mapReady;
+            if (compassStrip && view)
+            {
+                float heading = Mathf.DeltaAngle(0, view.eulerAngles.y);
+                compassStrip.anchoredPosition = new Vector2(-heading * compassPixelsPerDegree, 0);
+            }
+            if (crosshair)
+            {
+                bool show = !hidden && playerHealth && !playerHealth.Dead && !mapOpen
+                    && !ValleyInventory.IsOpen && !SkillWindow.BlocksGameplayInput
+                    && !GameSettingsWindow.BlocksGameplayInput && !EconomyWindow.BlocksInput
+                    && Time.timeScale > 0 && Cursor.lockState == CursorLockMode.Locked;
+                if (crosshair.activeSelf != show) crosshair.SetActive(show);
+            }
+        }
+        public void SetMapOpen(bool value)
+        {
+            // 인벤토리나 연출 중에는 겹쳐 열리지 않으며 일시정지 상태도 변경하지 않습니다.
+            mapOpen = value && mapReady && !SkillWindow.BlocksGameplayInput && !BossCinematicUI.Hidden
+                && !(playerHealth && playerHealth.Dead);
+        }
+        void UpdateWeapons()
+        {
+            if (!inventory) return;
+            var one = inventory.FindInstance(inventory.SlotInstanceId(0));
+            var two = inventory.FindInstance(inventory.SlotInstanceId(1));
+            SetWeapon(weaponOne, one, ref lastOne); SetWeapon(weaponTwo, two, ref lastTwo);
+            if (weaponOneGroup) weaponOneGroup.alpha = inventory.ActiveSlot == 0 ? 1 : .5f;
+            if (weaponTwoGroup) weaponTwoGroup.alpha = inventory.ActiveSlot == 1 ? 1 : .5f;
+        }
+        void SetWeapon(RawImage image, InventoryWeapon item, ref InventoryWeapon previous)
+        {
+            if (!image) return;
+            image.enabled = item;
+            if (item == previous) return;
+            previous = item;
+            if (!item) return;
+            if (itemPresentation)
+            {
+                for (int i = 0; i < inventory.OwnedWeapons.Count; i++)
+                    if (inventory.OwnedWeapons[i] == item)
+                    { itemPresentation.PaintIcon(image, inventory.GetInstanceId(i), new Vector2(66, 74)); return; }
+            }
+            // 공용 무기 데이터는 유지하고 이 게임의 HUD에만 전용 아이콘을 씁니다.
+            int cell;
+            switch (item.weaponCategory)
+            {
+                case InventoryWeapon.WeaponCategory.Spear: cell = 1; break;
+                case InventoryWeapon.WeaponCategory.Dagger: cell = 2; break;
+                case InventoryWeapon.WeaponCategory.Axe: cell = 3; break;
+                case InventoryWeapon.WeaponCategory.Bow: cell = 4; break;
+                case InventoryWeapon.WeaponCategory.Boomerang: cell = 5; break;
+                default: cell = 0; break;
+            }
+            image.uvRect = new Rect((cell % 3) / 3f, 1 - (cell / 3 + 1) / 3f, 1 / 3f, 1 / 3f);
+        }
+        static void SetInteger(Text text, int number, ref int previous)
+        { if (text && previous != number) { previous = number; text.text = number.ToString(); } }
+        static void SetFill(RectTransform rect, float amount)
+        { if (rect) { var max = rect.anchorMax; max.x = amount; rect.anchorMax = max; } }
+        void OnDisable() { if (crosshair) crosshair.SetActive(false); }
+        void OnDestroy()
+        {
+            if (liquid) liquid.material = sourceLiquid;
+            if (runtimeLiquid) Destroy(runtimeLiquid);
+        }
+    }
+}

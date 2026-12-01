@@ -10,6 +10,8 @@ namespace DogLife
         public Animator animator;
         public ForestGuardianTargetSlam slam;
         public ForestGuardianCharge charge;
+        public ForestGuardianRoar roar;
+        public ForestGuardianEncounter encounter;
         public Transform player, body, core;
         public Renderer coreRenderer;
         public Collider weakspot;
@@ -24,6 +26,8 @@ namespace DogLife
         public float bodyLowering = 2.2f, coreLowering = 1.7f;
         public float bodyTurnDegrees = 10f, maximumBodyYaw = 40f;
         public float frontHandSpread = .9f;
+        [Min(0), Tooltip("코어 앞을 비우도록 준비 동작에서 앞손을 뒤로 짚는 거리")]
+        public float frontHandRetreat = 4.5f;
         public int slamsPerLaser = 2;
         public Phase State { get; private set; }
         public bool Active => State != Phase.Idle;
@@ -64,10 +68,12 @@ namespace DogLife
         }
         public bool TryBegin()
         {
+            if (encounter && !encounter.CanAttack) return false;
             if (Active || !player || !core || !body || !animator || !slam || slam.IsAttacking
-                || (charge && charge.Active) || Time.time < suspendedUntil
+                || (charge && charge.Active) || (roar && roar.Active) || Time.time < suspendedUntil
                 || (health && health.Dead) || (playerHealth && playerHealth.Dead)) return false;
             for (int i = 0; i < 12; i++) if (!limbBones[i]) return false;
+            if (encounter) encounter.BeginAttack();
             poseBones = body.GetComponentsInChildren<Transform>();
             positions = new Vector3[poseBones.Length]; rotations = new Quaternion[poseBones.Length];
             for (int i = 0; i < poseBones.Length; i++)
@@ -93,7 +99,7 @@ namespace DogLife
             { if (Active) Finish(); return; }
             if (!Active)
             {
-                if ((charge && charge.Active) || Time.time < suspendedUntil) return;
+                if ((charge && charge.Active) || (roar && roar.Active) || Time.time < suspendedUntil) return;
                 // 근거리 내려찍기 두 번 후 연결하며, 멀리 머무는 플레이어에게도 주기적으로 사용합니다.
                 if (slam && !slam.IsAttacking && Time.time - lastPatternEnd > 2
                     && Vector3.Distance(player.position, transform.position) < range
@@ -151,6 +157,8 @@ namespace DogLife
             if (State != Phase.Charging && State != Phase.Firing) { HideBeam(); return; }
             Vector3 desired = LimitedAim();
             direction = Vector3.RotateTowards(direction, desired, trackingDegrees * Mathf.Deg2Rad * Time.deltaTime, 0).normalized;
+            // LateUpdate에서 옮긴 손·팔 콜라이더를 같은 프레임의 광선 검사에 반영합니다.
+            Physics.SyncTransforms();
             DrawAndDamageBeam();
         }
         Vector3 LimitedAim()
@@ -221,10 +229,11 @@ namespace DogLife
         void SolveLimb(int index, float open)
         {
             int k = index * 3; var upper = limbBones[k]; var lower = limbBones[k + 1]; var end = limbBones[k + 2];
-            // 개방 때 양손을 살짝 들어 바깥으로 짚고 발사 중에는 벌린 접지점을 유지합니다.
+            // 양손을 바깥·뒤쪽으로 짚어 회전하는 코어 앞에 발사 공간을 확보합니다.
             Vector3 target = planted[index];
             if (index < 2) target += transform.right * (index == 0 ? 1 : -1) * frontHandSpread * open
-                + Vector3.up * (.18f * Mathf.Sin(Mathf.PI * open));
+                - initialForward * frontHandRetreat * open
+                + Vector3.up * (.65f * Mathf.Sin(Mathf.PI * open));
             Vector3 origin = upper.position, elbow = lower.position, toward = target - origin;
             float a = upperLengths[index], b = lowerLengths[index];
             float d = Mathf.Clamp(toward.magnitude, Mathf.Abs(a - b) + .01f, a + b - .01f);
@@ -249,11 +258,12 @@ namespace DogLife
             foreach (var r in ribs) if (r && r.sharedMesh.blendShapeCount > 0) r.SetBlendShapeWeight(0, 0);
             foreach (var c in ribColliders) if (c) c.enabled = true;
             if (coreRenderer) coreRenderer.SetPropertyBlock(null);
-            if (animator) { animator.speed = animatorSpeed; animator.CrossFadeInFixedTime("Heavy Walk", .25f, 0, 0); }
+            if (animator) { animator.speed = animatorSpeed; if (encounter) encounter.ResumeLocomotion(); else animator.CrossFadeInFixedTime("Heavy Walk", .25f, 0, 0); }
             lastPatternEnd = Time.time;
             if (slam) slam.SuspendUntil(Time.time + 1);
             poseBones = null;
         }
-        void OnDisable() { if (Active) Finish(); else HideBeam(); }
+        public void CancelAttack() { if (Active) Finish(); else HideBeam(); }
+        void OnDisable() { CancelAttack(); }
     }
 }

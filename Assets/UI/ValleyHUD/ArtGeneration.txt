@@ -1,0 +1,26 @@
+VALLEY HUD — ART SOURCE RECORD
+
+Method: built-in image_gen imagegen. Original generated PNG alpha preserved.
+Reference: approved HUD concept exec-7b2ee70b-d4d1-4084-bc04-bb86d63ca18a.png.
+Local assets: ValleyToolbar.png, ValleyHUDAtlas.png, ValleyItems.png.
+Runtime liquid: ValleyLiquid.shader / LiquidOrb.mat. All scene layout and references were authored through Unity MCP Hierarchy/component tools.
+
+TOOLBAR PROMPT
+Use case: background-extraction. Production game UI asset, not a mockup. Extract and faithfully recreate ONLY the bottom combat toolbar decorative frame from the reference. Transparent RGBA background, isolated flat front-facing sprite, wide horizontal canvas about 4:1 aspect ratio. Frame fills width with a little transparent margin. Preserve the elegant antique bronze-silver fine rim, curved organic metal filigree, near-black warm brown leather, balanced proportions. Exact composition: large empty circular leather socket at far left; TWO empty square leather sockets; tall circular central orb ring rising above toolbar; THREE empty square leather sockets; large empty circular leather socket at far right. Central orb circle INTERIOR MUST BE FULLY TRANSPARENT, to place animated liquid behind, only outer ring and thin central vertical metal separator retained. Remove ALL text, numerals, key badges, weapons, potion, item pictures, red/blue liquid, dash graphic. Left and right round slots empty leather. Other square slots empty plain leather. Keep framing consistent with reference, center orb at exactly horizontal center, 3D engraved hand-painted PBR visual detail, understated, no excessive spikes. Absolutely no scenery, no dog, no boss, no UI other than the toolbar frame. True transparent background and true transparent circular orb hole. No baked checkerboard.
+
+FRAME ATLAS PROMPT
+Use case: stylized-concept. Create one production 2D game UI atlas on TRUE transparent RGBA background. Match reference antique metal, delicate bronze silver highlights, brown leather, understated woodland craftsmanship. NO scenery. Square 1024 x1024 layout, separate elements not touching. TOP HALF: centered empty square minimap frame spanning x64..480,y64..480, very thin elegant metal border, open TRANSPARENT inside; beside it x600..920,y150..380 a small elongated empty dark leather keycap plate with rounded metal rim, no text. LOWER HALF: across x40..984 at y600..680 a very long slim empty boss health-bar FRAME with pointed metal ends and very small central downward diamond, transparent interior, NO red fill. Bottom at x96..320,y790..950 an aqua luminous running dog silhouette icon for dash, stylized sideview simple clear silhouette, subtle glow, no frame or text; at x600..824,y790..950 an ivory dog paw-shaped position marker, small and simple. All isolated transparent shapes. Crisp polished illustration for actual UI assets. No letters, no numbers, no Q E icons or skill art. Straight-on orthographic unskewed.
+
+ITEM ATLAS PROMPT
+Use case: stylized-concept. Actual game item ICON ATLAS. Single square transparent RGBA PNG, 3 by 3 equal cells. No grid lines. Seven isolated small items precisely centered in their cell with generous empty padding. Match reference HUD material quality: painterly realistic aged metal, ivory steel, worn dark leather, brass details. NOT skill icons. Row1: left steel longsword diagonally bottom-left to top-right; center elegant long spear same diagonal; right short steel dagger same diagonal. Row2: left iron battleaxe; center wooden recurve bow with taut string; right single curved steel boomerang. Row3: left EMPTY TRANSPARENT; center round green healing potion glass flask with cork and tiny leather wrapping, no label; right EMPTY TRANSPARENT. All silhouettes fit fully within cell, no touching, no frames, no tiles, no backgrounds, no gradient backdrop, no numbers, no text, no dog bones or human bones. Clear crisp item rendering for displaying at 64px each. Transparent background genuinely preserved.
+
+VERIFICATION
+- Unity Play mode, SpringValley: boss arena outside -> alpha 0; entry -> alpha 1; exit -> alpha 0.
+- Boss health 1000 -> 900: fill anchor 0.9.
+- Player health 5 -> 4 and mana 100 -> 65: labels and animated liquid follow values.
+- Weapon slots 2 -> 1: selected item icons follow equipment.
+- Dash: cooldown appears after use and hides when ready.
+- Minimap: one rendered 768x768 overview, camera disabled afterward; player marker projected using the map camera.
+- Top-right settings launcher hidden in this HUD; Esc settings retained.
+- No runtime or compilation errors reported in verification.
+- Mana is an initial resource component only. Q/E skills and costs remain unassigned; potion count is zero without an economy source.
