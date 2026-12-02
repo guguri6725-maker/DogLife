@@ -43,20 +43,20 @@ namespace DogLife
         [SerializeField, Min(.1f)] float repeatDelay=.65f;
         [SerializeField, Min(1)] float attackRadius=3.2f;
         int step, swapMask;
-        bool advancing, sawSprint, sawInventory, warning, struck, returning;
+        bool advancing, sawJump, sawInventory, warning, struck, returning;
         float advanceAt,crouchTime, attackStarted, nextAttack;
         Vector3 spawn, lockedCenter;
         MaterialPropertyBlock rangeBlock;
         public int Step=>step;
         public bool Warning=>warning;
         public float AttackProgress=>warning?Mathf.Clamp01((Time.time-attackStarted)/windup):0;
-        static readonly string[] titles={"주변을 둘러보고 이동하기","달리기","허수아비를 공격하기","콤보 이어가기","대쉬하기","몸을 낮추기","인벤토리 열기","무기 바꿔 들기","공격 범위 밖으로 피하기","대쉬 무적으로 통과하기","카르마와 전투 성향","회복 물약 사용하기","상점에서 무기 구매하기","무기 합성하기"};
+        static readonly string[] titles={"주변을 둘러보고 이동하기","점프하기","허수아비를 공격하기","콤보 이어가기","대쉬하기","몸을 낮추기","인벤토리 열기","무기 바꿔 들기","공격 범위 밖으로 피하기","대쉬 무적으로 통과하기","카르마와 전투 성향","회복 물약 사용하기","상점에서 무기 구매하기","무기 합성하기"};
         static readonly string[] hints={
             "W A S D  이동  ·  마우스  시점\n앞의 푸른 원 안으로 이동하세요.",
-            "Shift  달리기\nShift를 누른 채 이동하세요.",
+            "Space  점프\n한 번 뛰고 바닥에 착지하세요.",
             "마우스 왼쪽 버튼  공격\n정면의 허수아비에게 검을 맞혀 보세요.",
             "왼쪽 버튼을 박자에 맞춰 이어 누르세요.\n검의 3번째 공격을 허수아비에게 맞히세요.",
-            "Space 또는 마우스 오른쪽 버튼  대쉬\n이동 방향을 누르며 빠르게 이동해 보세요.",
+            "Shift 또는 마우스 오른쪽 버튼  대쉬\n이동 방향을 누르며 빠르게 이동해 보세요.",
             "Ctrl 또는 C 누르기  앉기\n1초간 몸을 낮춰 보세요.",
             "E  인벤토리 열기 / 닫기\n일반형 무기 12종을 확인한 뒤 E로 닫으세요.",
             "1 / 2  장착 무기 교체\n두 칸을 한 번씩 선택하세요. 다른 무기는 E에서 장착할 수 있습니다.",
@@ -141,7 +141,7 @@ namespace DogLife
         }
         void SetStep(int value)
         {
-            step=value;advancing=false;sawSprint=false;sawInventory=false;crouchTime=0;swapMask=0;
+            step=value;advancing=false;sawJump=false;sawInventory=false;crouchTime=0;swapMask=0;
             warning=false;struck=false;nextAttack=Time.time+.4f;attackRange.enabled=false;
             ResetArms();
             moveGoal.gameObject.SetActive(step==0);completionPanel.SetActive(step==CompletionStep);
@@ -197,7 +197,7 @@ namespace DogLife
             if(step==PotionStep&&RunEconomy.Instance&&RunEconomy.Instance.HealingPotions<potionPracticeCount&&playerHealth.Current>=playerHealth.maxHealth)CompleteStep("회복 성공! 물약 1개로 체력 1칸을 회복했어요.");
             if(step==3)feedback.text=combo.ComboInputWindow?"지금 왼쪽 버튼! 다음 타격으로 연결하세요.":combo.IsAttacking?combo.ComboStep+"타 진행 중 — 다음 클릭을 준비하세요.":"허수아비를 향해 검 공격을 시작하세요.";
             if(step==0&&FlatDistance(motor.transform.position,moveGoal.position)<1.2f)CompleteStep("이동 성공!");
-            else if(step==1){if(motor.IsSprinting&&motor.Grounded)sawSprint=true;if(sawSprint)CompleteStep("달리기 성공!");}
+            else if(step==1){if(!motor.Grounded)sawJump=true;if(sawJump&&motor.Grounded)CompleteStep("점프와 착지 성공!");}
             else if(step==4&&motor.IsDashing)CompleteStep("대쉬 성공! 재사용 대기시간도 확인하세요.");
             else if(step==5){crouchTime=motor.Crouching?crouchTime+Time.deltaTime:0;if(crouchTime>=1)CompleteStep("앉기 성공!");}
             else if(step==7&&(!inventory.FindInstance(inventory.SlotInstanceId(0))||!inventory.FindInstance(inventory.SlotInstanceId(1))))
@@ -212,7 +212,7 @@ namespace DogLife
             RectTransform target=null,second=null;string caption="";
             if(!returning&&!advancing&&!GameSettingsWindow.BlocksGameplayInput&&!StoryBook.BlocksInput)
             {
-                if(step==4){target=dashFocus;caption="대쉬 · Space / 우클릭\n아이콘에서 재사용 대기시간 확인";}
+                if(step==4){target=dashFocus;caption="대쉬 · Shift / 우클릭\n아이콘에서 재사용 대기시간 확인";}
                 else if(step==6||step==7)
                 {
                     if(SkillWindow.IsOpen){target=slotOneFocus;second=slotTwoFocus;caption="무기 장착칸 1 / 2\n여기에 장착한 무기를 교체합니다";}
