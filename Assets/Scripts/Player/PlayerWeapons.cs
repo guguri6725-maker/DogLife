@@ -127,7 +127,7 @@ namespace DogLife
         void Update()
         {
             if (!ValleyNetworkRules.Local(this)) return;
-            if (SkillWindow.BlocksGameplayInput || !readInput || Cursor.lockState != CursorLockMode.Locked)
+            if (SkillWindow.BlocksGameplayInput || ValleyItemPickup.BlocksAttackFor(this) || !readInput || Cursor.lockState != CursorLockMode.Locked)
             {if(attackCombo&&attackCombo.IsCharging){var net=ValleyNetworkRules.Actor(this);if(net)net.Request(ValleyNetworkActor.Command.Cancel);attackCombo.Cancel();}return;}
             if (!attackCombo) attackCombo = GetComponent<BasicWeaponCombat>();
             RefreshAimDirection();

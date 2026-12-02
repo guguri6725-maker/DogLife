@@ -14,6 +14,8 @@ namespace DogLife
             [Range(0, 3)] public int potions;
             public Vector2Int position;
             public Vector2Int size = Vector2Int.one;
+            [HideInInspector] public string instanceId;
+            public bool HasItem => weapon || potions > 0;
         }
         public CombatHealth health;
         public ValleyInventory inventoryUI;
@@ -21,6 +23,7 @@ namespace DogLife
         public ShibaParticleAnimation animationPose;
         public bool startAsCorpse;
         public BagEntry[] testBag = Array.Empty<BagEntry>();
+        public BagEntry[] testEquipment = new BagEntry[5];
         public string ownerName = "플레이어";
         public bool IsCorpse { get; private set; }
         public bool Available => IsCorpse && isActiveAndEnabled && !ValleyNetworkRules.Active;
@@ -42,7 +45,8 @@ namespace DogLife
         void Start()
         {
             if (!startAsCorpse || ValleyNetworkRules.Active) return;
-            contents = testBag; Register();
+            // 테스트 원본도 복사해 조사·획득 결과가 다음 플레이에 남지 않게 합니다.
+            contents = CopyEntries(testBag); equipment = CopyEntries(testEquipment); Register();
             if (bodyRenderer && animationPose)
             {
                 var properties = new MaterialPropertyBlock();
@@ -52,6 +56,32 @@ namespace DogLife
             }
         }
         void Register() { IsCorpse = true; active.Add(this); }
+        static BagEntry[] CopyEntries(BagEntry[] source)
+        {
+            var result = new BagEntry[source.Length];
+            for (int i = 0; i < source.Length; i++)
+            {
+                var entry = source[i]; if (entry == null) continue;
+                result[i] = new BagEntry { weapon = entry.weapon, potions = entry.potions, position = entry.position,
+                    size = entry.weapon ? ValleyInventory.WeaponFootprint(entry.weapon) : Vector2Int.one,
+                    instanceId = Guid.NewGuid().ToString("N") };
+            }
+            return result;
+        }
+        public bool TryTake(BagEntry entry, ValleyInventory receiver, Vector2Int? cell = null)
+        {
+            if (!Available || entry == null || !entry.HasItem || !receiver || receiver == inventoryUI
+                || (Array.IndexOf(contents, entry) < 0 && Array.IndexOf(equipment, entry) < 0)) return false;
+            var interaction = receiver.GetComponent<ValleyItemPickup>();
+            if (!interaction || !interaction.CanReachCorpse(this)) return false;
+            int taken = receiver.ReceiveCorpseItem(entry, cell);
+            if (taken <= 0) return false;
+            if (inventoryUI) inventoryUI.RemoveCorpseItem(entry, taken);
+            // 같은 카드의 반복 클릭으로 복제되지 않도록 성공한 수량만 시체에서 즉시 뺍니다.
+            if (entry.weapon) entry.weapon = null;
+            else entry.potions = Mathf.Max(0, entry.potions - taken);
+            return true;
+        }
         void OnDeath()
         {
             if (ValleyNetworkRules.Active || IsCorpse) return;

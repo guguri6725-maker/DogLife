@@ -121,7 +121,7 @@ namespace DogLife
             if (IsPotion(id)) return Vector2Int.one;
             return WeaponFootprint(inventory.FindInstance(id));
         }
-        static Vector2Int WeaponFootprint(InventoryWeapon w)
+        internal static Vector2Int WeaponFootprint(InventoryWeapon w)
         {
             if (!w) return Vector2Int.one;
             switch (w.weaponCategory)
@@ -485,7 +485,7 @@ namespace DogLife
         }
         public void MoveDrag(PointerEventData e)
         {
-            if (!dragged) return;
+            if (!dragged && !draggingCorpseItem) return;
             RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform, e.position, null, out var p);
             dragGhost.anchoredPosition = p;
         }
@@ -508,7 +508,7 @@ namespace DogLife
             else if (OutsideInventory(e.position)) DropWorldItem(id);
             EndDrag();
         }
-        public void EndDrag() { dragged = null; draggingId = null; if (dragGhost) dragGhost.gameObject.SetActive(false); }
+        public void EndDrag() { dragged = null; draggingId = null; draggingCorpseItem = false; if (dragGhost) dragGhost.gameObject.SetActive(false); }
         public void ShowTooltip(string id)
         {
             if (!tooltip || !tooltipGroup || dragged || string.IsNullOrEmpty(id)) return;

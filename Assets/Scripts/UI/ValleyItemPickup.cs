@@ -23,6 +23,10 @@ namespace DogLife
         public SoloPlayerCorpse CorpseTarget { get; private set; }
         readonly RaycastHit[] hits = new RaycastHit[32];
         SoloPlayerCorpse searchingCorpse;
+        static ValleyItemPickup activeSearch;
+        public static bool BlocksAttack => (activeSearch && activeSearch.searchingCorpse) || ValleyCorpseWindow.BlocksInput;
+        public static bool BlocksAttackFor(Component actor) => BlocksAttack && actor && ValleyInventory.Instance
+            && ValleyInventory.Instance.inventory && actor.transform == ValleyInventory.Instance.inventory.transform;
         float searchElapsed;
         public float SearchProgress => searchingCorpse ? Mathf.Clamp01(searchElapsed / Mathf.Max(.1f, corpseSearchDuration)) : 0;
 
@@ -32,6 +36,8 @@ namespace DogLife
             && !StoryBook.BlocksInput && !BossCinematicUI.Hidden && !SeasonLoadingScreen.IsLoading
             && !BossMemoryPickup.InputConsumed;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetSearch() { activeSearch = null; }
         void Awake() { CancelSearch(); HidePrompt(); }
         void Update()
         {
@@ -49,7 +55,13 @@ namespace DogLife
             Target = FindTarget();
             if (!searchingCorpse && pressed)
             {
-                if (CorpseTarget) { searchingCorpse = CorpseTarget; searchElapsed = 0; }
+                if (CorpseTarget)
+                {
+                    searchingCorpse = CorpseTarget; searchElapsed = 0; activeSearch = this;
+                    // 조사 시작 시 진행 중이던 공격·차징도 끊습니다.
+                    var combat = inventoryUI.inventory.GetComponent<BasicWeaponCombat>();
+                    if (combat) combat.Cancel();
+                }
                 else if (Target) TryPickup();
             }
             if (!searchingCorpse) return;
@@ -63,6 +75,7 @@ namespace DogLife
         }
         void CancelSearch()
         {
+            if (activeSearch == this) activeSearch = null;
             searchingCorpse = null; searchElapsed = 0;
             if (searchProgress) searchProgress.fillAmount = 0;
         }

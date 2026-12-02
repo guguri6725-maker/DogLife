@@ -127,7 +127,8 @@ namespace DogLife
         // 기본형과 합성형은 같은 무기별 콤보와 애니메이션을 공유합니다.
         public bool Ready=>isActiveAndEnabled&&animator&&inventory&&inventory.EquippedWeapon&&!(potionUse&&potionUse.IsHolding);
         void Awake(){inventory=GetComponent<PlayerInventory>();motor=GetComponent<PlayerMotor>();weapons=GetComponent<PlayerWeapons>();potionUse=GetComponent<ValleyPotionUse>();health=GetComponent<CombatHealth>();karma=GetComponent<PlayerKarma>();relics=RelicLoadout.Get(gameObject);relicEffects=GetComponent<RelicCombatEffects>()??gameObject.AddComponent<RelicCombatEffects>();}
-        bool Interrupted=>(health&&health.Dead)||!weapons.enabled||(ValleyNetworkRules.Local(this)&&SkillWindow.BlocksGameplayInput)||(motor&&(motor.IsMantling||motor.IsKnockedBack||(motor.IsDashing&&!RelicChannel)));
+        // 시체 조사와 소지품 확인 중에는 직접 호출된 공격 입력도 막습니다.
+        bool Interrupted=>(health&&health.Dead)||!weapons.enabled||(ValleyNetworkRules.Local(this)&&(SkillWindow.BlocksGameplayInput||ValleyItemPickup.BlocksAttackFor(this)))||(motor&&(motor.IsMantling||motor.IsKnockedBack||(motor.IsDashing&&!RelicChannel)));
         public void PressAttack()
         {
             var net = ValleyNetworkRules.Actor(this); if (net && net.Request(ValleyNetworkActor.Command.Press)) return;
