@@ -76,7 +76,7 @@ namespace DogLife
         {Damage(amount,useFullPlayerDamage,false,0,null);}
         public void Damage(float amount,bool useFullPlayerDamage,bool emphasized,int numberGroup,Vector3? contact)
         {
-            if(Dead||phaseTransitionPending||amount<=0)return;
+            if(!ValleyNetworkRules.CanDamage || Dead||phaseTransitionPending||amount<=0)return;
             var numberPoint=contact??(transform.position+Vector3.up);
             if(invulnerable||Time.time<invulnerableUntil||FrostProtectionRemaining>0)
             {DamageNumber.Show(this,0,numberPoint,message:"무적");return;}
@@ -118,6 +118,13 @@ namespace DogLife
             GrantReward();Died?.Invoke();
             if (practiceTarget) restoreAt = Time.time + 2;
             else if (!player && !keepBodyOnDeath) gameObject.SetActive(false);
+        }
+        // 원격 체력은 피해 판정을 반복하지 않고 표시와 사망 이벤트만 반영합니다.
+        public void ApplyNetworkHealth(float value)
+        {
+            float before = Current; Current = Mathf.Clamp(value, 0, maxHealth);
+            if (Current < before) { bodyHitAt = Time.unscaledTime; flashUntil = Time.time + .12f; Damaged?.Invoke(before - Current); DamageNumber.Show(this, before - Current, transform.position + Vector3.up); }
+            if (before > 0 && Current <= 0) Died?.Invoke();
         }
         // 물약은 현재 체력만 회복하며 피격 무적이나 상태 효과를 초기화하지 않습니다.
         public bool TryHeal(float amount)

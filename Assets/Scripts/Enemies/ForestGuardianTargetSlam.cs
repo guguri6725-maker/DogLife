@@ -61,7 +61,7 @@ namespace DogLife
         void Update()
         {
             if (!player || !animator) return;
-            if (encounter && !encounter.CanAttack) return;
+            if (encounter && !encounter.CanAttack && !IsAttacking) return;
             if (coreLaser && coreLaser.Active) return;
             if (charge && charge.Active) return;
             if (roar && roar.Active) return;
@@ -111,6 +111,9 @@ namespace DogLife
             {
                 impacted = true;
                 if (footfall) footfall.Land(0);
+                if(ValleyNetworkRules.Server)
+                    foreach(var actor in ValleyNetworkActor.Players)
+                        if(actor && !actor.Health.Dead && Vector3.ProjectOnPlane(actor.motor.transform.position-AimPoint,Vector3.up).sqrMagnitude<2.6f*2.6f && Mathf.Abs(actor.motor.transform.position.y-AimPoint.y)<2)actor.Health.Damage(1);
             }
         }
 

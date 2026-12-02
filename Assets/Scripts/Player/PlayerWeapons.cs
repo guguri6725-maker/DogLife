@@ -70,7 +70,7 @@ namespace DogLife
             {
                 if(!MonsterHurtbox.Accepts(hits[i]))continue;
                 var target=hits[i].GetComponentInParent<CombatHealth>();
-                if(!target||target.player||meleeDamaged.Contains(target))continue;
+                if(!ValleyNetworkRules.CanHit(target,this)||meleeDamaged.Contains(target))continue;
                 Vector3 segment=b-a;
                 float t=segment.sqrMagnitude>.0001f?Mathf.Clamp01(Vector3.Dot(hits[i].bounds.center-a,segment)/segment.sqrMagnitude):0;
                 Vector3 closest=a+segment*t;
@@ -99,11 +99,12 @@ namespace DogLife
         }
         public event System.Action Attacked;
         PlayerMotor motor;
+        ValleyPotionUse potionUse;
         BasicWeaponCombat attackCombo;
         PlayerInventory inventory;
         RelicLoadout relics;
         PlayerKarma karma;
-        void Awake() { motor = GetComponent<PlayerMotor>(); attackCombo = GetComponent<BasicWeaponCombat>(); inventory=GetComponent<PlayerInventory>(); relics=RelicLoadout.Get(gameObject); karma=GetComponent<PlayerKarma>(); }
+        void Awake() { motor = GetComponent<PlayerMotor>(); potionUse = GetComponent<ValleyPotionUse>(); attackCombo = GetComponent<BasicWeaponCombat>(); inventory=GetComponent<PlayerInventory>(); relics=RelicLoadout.Get(gameObject); karma=GetComponent<PlayerKarma>(); }
         // 어둠에 가까울수록 1에 가까워집니다. 카르마 전용 유물 판정에 씁니다.
         float DarkFactor=>karma?Mathf.Clamp01(-karma.Value/karma.Maximum):0;
         // 도끼 충격파·단검 환영처럼 본 타격과 분리된 추가 판정에 씁니다.
@@ -122,13 +123,16 @@ namespace DogLife
                 }
             }
         }
-        void Start() { if (!aimCamera) aimCamera = Camera.main; }
+        void Start() { if (!aimCamera && ValleyNetworkRules.Local(this)) aimCamera = Camera.main; }
         void Update()
         {
+            if (!ValleyNetworkRules.Local(this)) return;
             if (SkillWindow.BlocksGameplayInput || !readInput || Cursor.lockState != CursorLockMode.Locked)
-            {if(attackCombo&&attackCombo.IsCharging)attackCombo.Cancel();return;}
+            {if(attackCombo&&attackCombo.IsCharging){var net=ValleyNetworkRules.Actor(this);if(net)net.Request(ValleyNetworkActor.Command.Cancel);attackCombo.Cancel();}return;}
             if (!attackCombo) attackCombo = GetComponent<BasicWeaponCombat>();
             RefreshAimDirection();
+            // 물약을 들고 있을 때 좌클릭은 마시기만 처리하고 무기 공격을 함께 내보내지 않습니다.
+            if (potionUse && potionUse.IsHolding) return;
             if (attackCombo && attackCombo.Ready && Input.GetMouseButtonDown(0)) attackCombo.PressAttack();
             if(attackCombo&&Input.GetMouseButtonUp(0))attackCombo.ReleaseAttack();
         }
@@ -212,7 +216,7 @@ namespace DogLife
             {
                 if(!MonsterHurtbox.Accepts(hit))continue;
                 var target=hit.GetComponentInParent<CombatHealth>();
-                if(!target||target.player||!damaged.Add(target))continue;
+                if(!ValleyNetworkRules.CanHit(target,this)||!damaged.Add(target))continue;
                 var offset=target.transform.position-origin;
                 if(Vector3.Dot(Vector3.ProjectOnPlane(offset,Vector3.up).normalized,forward)<minimumDot)continue;
                 if(Physics.Raycast(origin,offset.normalized,offset.magnitude,1<<8))continue;

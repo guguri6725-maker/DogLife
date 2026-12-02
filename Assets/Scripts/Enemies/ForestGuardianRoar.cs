@@ -48,6 +48,8 @@ namespace DogLife
         Transform[] poseBones;
         Vector3[] posePositions;
         Quaternion[] poseRotations;
+        readonly System.Collections.Generic.HashSet<CombatHealth> networkContacts=new System.Collections.Generic.HashSet<CombatHealth>();
+        readonly System.Collections.Generic.Dictionary<CombatHealth,Vector3> networkPrevious=new System.Collections.Generic.Dictionary<CombatHealth,Vector3>();
         CombatHealth health, playerHealth;
         PlayerMotor playerMotor;
         CapsuleCollider playerCapsule;
@@ -79,8 +81,11 @@ namespace DogLife
         }
         public void SuspendUntil(float until) { suspendedUntil = Mathf.Max(suspendedUntil, until); }
 
+        public void SetNetworkTarget(Transform target)
+        { player=target;playerHealth=target?target.GetComponent<CombatHealth>():null;playerMotor=target?target.GetComponent<PlayerMotor>():null;playerCapsule=target?target.GetComponent<CapsuleCollider>():null;}
         public bool TryBegin()
         {
+            networkContacts.Clear();networkPrevious.Clear();
             if (encounter && !encounter.CanAttack) return false;
             if (!isActiveAndEnabled || Active || !player || !body || !neck || !head || !animator
                 || Time.time < nextRoar || Time.time < suspendedUntil || (slam && slam.IsAttacking) || (charge && charge.Active)
@@ -119,7 +124,7 @@ namespace DogLife
 
         void Update()
         {
-            if (!player || (health && health.Dead) || (playerHealth && playerHealth.Dead))
+            if (!player || (health && health.Dead) || (playerHealth && playerHealth.Dead && !ValleyNetworkRules.Active))
             { if (Active) Finish(false); return; }
             if (!Active)
             { if (Time.time >= nextRoar) TryBegin(); return; }
@@ -242,6 +247,22 @@ namespace DogLife
 
         void DamageRing(float previousRadius, float radius)
         {
+            if(ValleyNetworkRules.Server)
+            {
+                foreach(var actor in ValleyNetworkActor.Players)
+                {
+                    if(!actor||actor.Health.Dead||networkContacts.Contains(actor.Health))continue;
+                    var p=actor.motor.transform.position;
+                    float beforeRadius=networkPrevious.TryGetValue(actor.Health,out var previous)?Horizontal(previous-center)-previousRadius:Horizontal(p-center)-previousRadius;
+                    networkPrevious[actor.Health]=p;
+                    float afterRadius=Horizontal(p-center)-radius;
+                    float tolerance=waveWidth*.5f+actor.motor.GetComponent<CapsuleCollider>().radius;
+                    if(!InsideArena(p)||Mathf.Min(beforeRadius,afterRadius)>tolerance||Mathf.Max(beforeRadius,afterRadius)<-tolerance)continue;
+                    if(!Ground(p,out var floor)||actor.motor.GetComponent<CapsuleCollider>().bounds.min.y>floor.y+waveHeight||Occluded(p))continue;
+                    networkContacts.Add(actor.Health);actor.Health.Damage(damage);DamageContacts++;
+                }
+                return;
+            }
             if (contacted || !playerHealth || !InsideArena(player.position)) return;
             float capsuleRadius = playerCapsule ? playerCapsule.radius * Mathf.Max(player.lossyScale.x, player.lossyScale.z) : .35f;
             float width = waveWidth * .5f + capsuleRadius;
@@ -340,6 +361,7 @@ namespace DogLife
                 angularVelocity = Random.Range(-100f, 100f)
             };
             system.Emit(p, 1);
+            var net=system.GetComponentInParent<ValleyNetworkBoss>();if(net)net.RoarParticle(system,point,velocity,size,lifetime,color);
         }
         bool Ground(Vector3 p, out Vector3 result)
         {

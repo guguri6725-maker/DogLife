@@ -11,6 +11,7 @@ namespace DogLife
         [SerializeField] KeyCode shortcut = KeyCode.L;
         readonly Collider[] blockers = new Collider[32];
 
+        public Transform NetworkArrival => arrival;
         void Update()
         {
             if (Input.GetKeyDown(shortcut)) TryTeleport();
@@ -18,6 +19,7 @@ namespace DogLife
 
         public bool TryTeleport()
         {
+            if(ValleyNetworkRules.Active) { var actor=ValleyNetworkActor.Local;return actor&&actor.Request(ValleyNetworkActor.Command.BossTravel); }
             if (!Application.isPlaying || !isActiveAndEnabled || !player || !arrival
                 || !player.isActiveAndEnabled || !player.readInput || Time.timeScale <= 0
                 || SkillWindow.BlocksGameplayInput) return false;

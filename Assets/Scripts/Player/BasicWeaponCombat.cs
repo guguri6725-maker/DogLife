@@ -18,6 +18,7 @@ namespace DogLife
         PlayerInventory inventory;
         PlayerMotor motor;
         PlayerWeapons weapons;
+        ValleyPotionUse potionUse;
         CombatHealth health;
         PlayerKarma karma;
         float karmaAttackSpeed=1f;
@@ -124,11 +125,12 @@ namespace DogLife
         // 단검·활·부메랑 전체와 검·창 1·2타는 공격 중에도 점프와 앉기를 허용합니다.
         public bool LocksPosture=>IsAttacking&&!RelicChannel&&!(item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&step>=0&&(GuidedSword ? !FinishingStep : step<2))));
         // 기본형과 합성형은 같은 무기별 콤보와 애니메이션을 공유합니다.
-        public bool Ready=>isActiveAndEnabled&&animator&&inventory&&inventory.EquippedWeapon;
-        void Awake(){inventory=GetComponent<PlayerInventory>();motor=GetComponent<PlayerMotor>();weapons=GetComponent<PlayerWeapons>();health=GetComponent<CombatHealth>();karma=GetComponent<PlayerKarma>();relics=RelicLoadout.Get(gameObject);relicEffects=GetComponent<RelicCombatEffects>()??gameObject.AddComponent<RelicCombatEffects>();}
-        bool Interrupted=>(health&&health.Dead)||!weapons.enabled||SkillWindow.BlocksGameplayInput||(motor&&(motor.IsMantling||motor.IsKnockedBack||(motor.IsDashing&&!RelicChannel)));
+        public bool Ready=>isActiveAndEnabled&&animator&&inventory&&inventory.EquippedWeapon&&!(potionUse&&potionUse.IsHolding);
+        void Awake(){inventory=GetComponent<PlayerInventory>();motor=GetComponent<PlayerMotor>();weapons=GetComponent<PlayerWeapons>();potionUse=GetComponent<ValleyPotionUse>();health=GetComponent<CombatHealth>();karma=GetComponent<PlayerKarma>();relics=RelicLoadout.Get(gameObject);relicEffects=GetComponent<RelicCombatEffects>()??gameObject.AddComponent<RelicCombatEffects>();}
+        bool Interrupted=>(health&&health.Dead)||!weapons.enabled||(ValleyNetworkRules.Local(this)&&SkillWindow.BlocksGameplayInput)||(motor&&(motor.IsMantling||motor.IsKnockedBack||(motor.IsDashing&&!RelicChannel)));
         public void PressAttack()
         {
+            var net = ValleyNetworkRules.Actor(this); if (net && net.Request(ValleyNetworkActor.Command.Press)) return;
             if(!Ready||Interrupted||Whirlwind)return;
             attackHeld=true;
             if(charging)return;
@@ -176,6 +178,7 @@ namespace DogLife
         }
         public void ReleaseAttack()
         {
+            var net = ValleyNetworkRules.Actor(this); if (net && net.Request(ValleyNetworkActor.Command.Release)) return;
             attackHeld=false;
             if(!charging)return;
             if(Interrupted||inventory.EquippedWeapon!=item){Cancel();return;}
@@ -459,7 +462,12 @@ namespace DogLife
         }
         void ClearChargeVisual()
         {
-            if (floatingBow) floatingBow.gameObject.SetActive(false);
+            // 발사 후 활은 같은 자리에 남고 화살·차징 효과만 정리합니다.
+            if (floatingBow)
+            {
+                if (CanShowEquippedSpiritBow) floatingBow.Draw(weapons, swordSpirit.SwordCentre, 0f, false);
+                else HideEquippedSpiritBow();
+            }
             if(chargeArrow)Destroy(chargeArrow.gameObject);chargeArrow=null;
             if(chargeEffect)Destroy(chargeEffect.gameObject);chargeEffect=null;
             if(chargeSurround)Destroy(chargeSurround.gameObject);chargeSurround=null;nextChargeSurround=0;
@@ -468,13 +476,8 @@ namespace DogLife
         {
             if (spiritBow)
             {
-                if (!floatingBow) floatingBow = SpiritFloatingBow.Create(transform, move.bowFlightVisual, swordSpirit);
-                if (floatingBow)
-                {
-                    floatingBow.gameObject.SetActive(true);
-                    floatingBow.Draw(weapons, swordSpirit.SwordCentre, ChargeAmount);
-                    return;
-                }
+                UpdateEquippedSpiritBow(swordSpirit);
+                if (floatingBow && floatingBow.gameObject.activeSelf) return;
             }
             if(!chargeArrow){var go=new GameObject("Charged bone arrow");chargeArrow=go.AddComponent<LineRenderer>();chargeArrow.sharedMaterial=move.bowChargeMaterial?move.bowChargeMaterial:move.effectMaterial;chargeArrow.positionCount=5;}
             var pos=weapons.SafeLaunchOrigin(weapons.GetWeaponSocket(item).position);
@@ -498,6 +501,37 @@ namespace DogLife
             chargeArrow.startWidth=Mathf.Lerp(.12f,.23f,ChargeAmount)*size;chargeArrow.endWidth=.055f*size;
             var color=item.boneOrigin==InventoryWeapon.BoneOrigin.Humanoid?new Color(.8f,.16f,.24f,.85f):new Color(.4f,.85f,1,.85f);chargeArrow.startColor=chargeArrow.endColor=color;
             var bow=inventory.EquippedVisual?inventory.EquippedVisual.GetComponent<EquippedBowString>():null;if(bow)bow.Draw=ChargeAmount;
+        }
+
+        bool CanShowEquippedSpiritBow => isActiveAndEnabled && swordSpirit && swordSpirit.isActiveAndEnabled
+            && !(potionUse && potionUse.IsHolding)
+            && inventory && inventory.EquippedWeapon && inventory.EquippedWeapon.weaponCategory == InventoryWeapon.WeaponCategory.Bow
+            && weapons && weapons.isActiveAndEnabled && motor && motor.isActiveAndEnabled
+            && !motor.IsDashing && !motor.IsKnockedBack && !(health && health.Dead);
+
+        internal void UpdateEquippedSpiritBow(PlayerSpiritVisual spirit)
+        {
+            swordSpirit = spirit;
+            if (!CanShowEquippedSpiritBow) { HideEquippedSpiritBow(); return; }
+            if (!floatingBow)
+            {
+                var arrow = spirit.ArrowVisual;
+                if (!arrow && movesets != null)
+                    foreach (var candidate in movesets)
+                        if (candidate && candidate.category == InventoryWeapon.WeaponCategory.Bow)
+                        { arrow = candidate.bowFlightVisual; break; }
+                floatingBow = SpiritFloatingBow.Create(transform, arrow, spirit);
+            }
+            if (!floatingBow) return;
+            if (!floatingBow.gameObject.activeSelf) floatingBow.gameObject.SetActive(true);
+            // 대기와 공격이 같은 활을 공유해 발사·연사 때 모델이 다시 생성되지 않습니다.
+            bool drawing = spiritBow && charging;
+            floatingBow.Draw(weapons, spirit.SwordCentre, drawing ? ChargeAmount : 0f, drawing);
+        }
+
+        internal void HideEquippedSpiritBow()
+        {
+            if (floatingBow && floatingBow.gameObject.activeSelf) floatingBow.gameObject.SetActive(false);
         }
         void OnDisable(){Cancel();if(activeBoomerang)Destroy(activeBoomerang.gameObject);}
     }

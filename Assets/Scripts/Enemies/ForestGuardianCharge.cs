@@ -37,6 +37,7 @@ namespace DogLife
         public int DamageContacts { get; private set; }
         public float MaximumFootError { get; private set; }
 
+        readonly System.Collections.Generic.HashSet<CombatHealth> networkContacts=new System.Collections.Generic.HashSet<CombatHealth>();
         CombatHealth health, playerHealth;
         PlayerMotor playerMotor;
         ForestGuardianHitResponse hitResponse;
@@ -71,8 +72,11 @@ namespace DogLife
             nextCharge = Time.time + firstDelay;
         }
 
+        public void SetNetworkTarget(Transform target)
+        { player=target;playerHealth=target?target.GetComponent<CombatHealth>():null;playerMotor=target?target.GetComponent<PlayerMotor>():null;}
         public bool TryBegin()
         {
+            networkContacts.Clear();
             if (encounter && !encounter.CanAttack) return false;
             if (!isActiveAndEnabled || Active || !player || !body || !animator || !slam || slam.IsAttacking
                 || (roar && roar.Active) || Time.time < suspendedUntil
@@ -114,7 +118,7 @@ namespace DogLife
 
         void Update()
         {
-            if (!player || (health && health.Dead) || (playerHealth && playerHealth.Dead))
+            if (!player || (health && health.Dead) || (playerHealth && playerHealth.Dead && !ValleyNetworkRules.Active))
             { if (Active) Finish(); return; }
             if (!Active)
             {
@@ -210,7 +214,7 @@ namespace DogLife
 
         void DamageSweep(Vector3 from, Vector3 to)
         {
-            if (contactedPlayer || !playerHealth) return;
+            if (!ValleyNetworkRules.Active && (contactedPlayer || !playerHealth)) return;
             // 한 프레임 사이 이동 구간까지 검사하여 낮은 프레임에서도 판정이 빠지지 않습니다.
             float advance = Vector3.Distance(from, to);
             var center = (from + to) * .5f + heading * 1.4f + Vector3.up * 2.8f;
@@ -218,6 +222,12 @@ namespace DogLife
                 contacts, Quaternion.LookRotation(heading), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
+                if(ValleyNetworkRules.Server)
+                {
+                    var target=contacts[i].GetComponentInParent<CombatHealth>();
+                    if(target&&target.player&&!target.Dead&&networkContacts.Add(target)){target.Damage(1);DamageContacts++;}
+                    continue;
+                }
                 if (!contacts[i].transform.IsChildOf(player)) continue;
                 // 대시로 처음 접촉을 피했다면 같은 돌진의 뒷부분에 다시 맞지 않습니다.
                 contactedPlayer = true; DamageContacts++;

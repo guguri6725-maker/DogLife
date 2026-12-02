@@ -34,6 +34,7 @@ namespace DogLife
             Vector3 point;
             if (!foot || !Ground(foot, out point)) return;
             lastContact[index] = Time.time;
+            var net=GetComponent<ValleyNetworkBoss>();if(net)net.FootContact(index,playAudio);
             bool front = index < 2;
             Emit(dust, point, front ? 48 : 14, 0);
             if (front)

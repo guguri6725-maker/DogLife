@@ -46,6 +46,13 @@ namespace DogLife
             if(dying)return;
             dying=true; deathTime=0; Select(Motion.Death);
         }
+        // 미리 배치한 테스트 시체는 재생 첫 프레임부터 사망 동작의 마지막 자세를 씁니다.
+        public void WriteCorpsePose(MaterialPropertyBlock properties)
+        {
+            BeginDeath(); deathTime = DeathDuration; transition = 1;
+            currentFrame = previousFrame = Sample(419, 40, DeathDuration, false);
+            Write(properties);
+        }
         public void Advance(MaterialPropertyBlock properties, Vector3 localVelocity,
             bool grounded, bool crouching, bool dashing, bool attacking, bool dead)
         {

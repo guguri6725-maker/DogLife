@@ -23,6 +23,7 @@ namespace DogLife
         public RawImage weaponOne, weaponTwo;
         public RawImage[] potionImages;
         public ValleyInventory itemPresentation;
+        public ValleyPotionUse potionUse;
         public CanvasGroup weaponOneGroup, weaponTwoGroup;
         // 십자 모양과 중앙 배치는 Hierarchy에 두고 게임 조작 중에만 표시합니다.
         public GameObject crosshair;
@@ -66,6 +67,7 @@ namespace DogLife
         }
         IEnumerator Start()
         {
+            if(!ValleyNetworkRules.Local(this))yield break;
             // 인벤토리와 HUD가 같은 실제 영혼 무기·회복 물약 그림을 공유합니다.
             if (itemPresentation && potionImages != null)
                 foreach (var image in potionImages)
@@ -108,7 +110,13 @@ namespace DogLife
                 int count = itemPresentation ? itemPresentation.PotionCountInSlot(slot) : 0;
                 if (potionCounts != null && slot < potionCounts.Length && potionCounts[slot] && lastPotions[slot] != count)
                     potionCounts[slot].text = count > 0 ? count.ToString() : "";
-                if (potionImages != null && slot < potionImages.Length && potionImages[slot]) potionImages[slot].enabled = count > 0;
+                if (potionImages != null && slot < potionImages.Length && potionImages[slot])
+                {
+                    potionImages[slot].enabled = count > 0;
+                    // 현재 든 물약 칸만 밝게 남겨 키 선택 결과를 HUD에서도 구분합니다.
+                    float brightness = potionUse && potionUse.IsHolding && potionUse.SelectedSlot != slot ? .5f : 1f;
+                    potionImages[slot].color = new Color(brightness, brightness, brightness, 1);
+                }
                 lastPotions[slot] = count;
             }
             UpdateWeapons();
@@ -118,7 +126,7 @@ namespace DogLife
             if (dashValue && lastDash != tenth) { lastDash = tenth; dashValue.text = dash > 0 ? (tenth * .1f).ToString("0.0") + "초" : ""; }
 
             // 감지/추적 여부와 무관하게 '보스 지형 안'에 있을 때만 체력바를 보여줍니다.
-            bool inArena = encounter && encounter.PlayerInArena && bossHealth && !bossHealth.Dead && playerHealth && !playerHealth.Dead;
+            bool inArena = encounter && player && encounter.Contains(player.position) && bossHealth && !bossHealth.Dead && playerHealth && !playerHealth.Dead;
             if (bossGroup) bossGroup.alpha = Mathf.MoveTowards(bossGroup.alpha, inArena && !hidden ? 1 : 0, dt * 7);
             float boss = bossHealth ? Mathf.Clamp01(bossHealth.Current / Mathf.Max(1, bossHealth.maxHealth)) : 0;
             if (boss < bossDisplay - .0001f) trailWait = Time.unscaledTime + .25f;
@@ -168,8 +176,9 @@ namespace DogLife
             var one = inventory.FindInstance(inventory.SlotInstanceId(0));
             var two = inventory.FindInstance(inventory.SlotInstanceId(1));
             SetWeapon(weaponOne, one, ref lastOne); SetWeapon(weaponTwo, two, ref lastTwo);
-            if (weaponOneGroup) weaponOneGroup.alpha = inventory.ActiveSlot == 0 ? 1 : .5f;
-            if (weaponTwoGroup) weaponTwoGroup.alpha = inventory.ActiveSlot == 1 ? 1 : .5f;
+            bool holdingPotion = potionUse && potionUse.IsHolding;
+            if (weaponOneGroup) weaponOneGroup.alpha = !holdingPotion && inventory.ActiveSlot == 0 ? 1 : .5f;
+            if (weaponTwoGroup) weaponTwoGroup.alpha = !holdingPotion && inventory.ActiveSlot == 1 ? 1 : .5f;
         }
         void SetWeapon(RawImage image, InventoryWeapon item, ref InventoryWeapon previous)
         {

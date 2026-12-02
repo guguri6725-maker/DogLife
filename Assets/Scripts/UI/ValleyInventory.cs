@@ -32,7 +32,7 @@ namespace DogLife
         public Vector2 cellSize = new Vector2(58, 49);
         public static ValleyInventory Instance { get; private set; }
         public static bool IsOpen => Instance && Instance.opened;
-        public static bool BlocksInput => IsOpen || Time.frameCount == consumedFrame;
+        public static bool BlocksInput => IsOpen || ValleyCorpseWindow.BlocksInput || Time.frameCount == consumedFrame;
         static int consumedFrame = -1;
         readonly Dictionary<string, Vector2Int> positions = new Dictionary<string, Vector2Int>();
         readonly List<string> ids = new List<string>();
@@ -60,7 +60,7 @@ namespace DogLife
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetState() { Instance = null; consumedFrame = -1; }
-        void Awake() { Instance = this; }
+        void Awake() { if(ValleyNetworkRules.Local(this))Instance = this; }
         void Start()
         {
             windowRoot.SetActive(false);
@@ -71,14 +71,15 @@ namespace DogLife
         }
         void Update()
         {
+            if(!ValleyNetworkRules.Local(this))return;
             // 실시간 소지품 창은 사망·연출 전환 시 닫아 이후 화면에 남지 않게 합니다.
             if (opened && ((health && health.Dead) || BossCinematicUI.Hidden || StoryBook.BlocksInput || SeasonLoadingScreen.IsLoading)) Close();
             if (economy && economy.HealingPotions != displayedPotionTotal) Refresh();
             if (opened) RefreshHealth();
-            if (Input.GetKeyDown(openKey) && !GameSettingsWindow.BlocksGameplayInput && !EconomyWindow.BlocksInput)
+            if (Input.GetKeyDown(openKey) && !ValleyCorpseWindow.BlocksInput && !GameSettingsWindow.BlocksGameplayInput && !EconomyWindow.BlocksInput)
                 SetOpen(!opened);
             else if (opened && Input.GetKeyDown(KeyCode.Escape)) Close();
-            if (!opened && Input.GetKeyDown(potionKey) && !SkillWindow.BlocksGameplayInput) UsePotion();
+            // 3·4·5 선택과 좌클릭 사용은 플레이어의 물약 동작 컴포넌트에서 처리합니다.
             if (opened && previewCamera && Time.unscaledTime >= nextPreview)
             {
                 // 닫힌 인벤토리는 추가 렌더링을 하지 않습니다.
@@ -86,7 +87,12 @@ namespace DogLife
                 previewCamera.Render();
             }
         }
-        public void Close() { SetOpen(false); }
+        public void Close()
+        {
+            // 어느 창의 닫기 버튼을 눌러도 조사 중인 두 소지품 창을 함께 닫습니다.
+            if (Instance == this && ValleyCorpseWindow.IsOpen) { ValleyCorpseWindow.Instance.Close(); return; }
+            SetOpen(false);
+        }
         public void SetOpen(bool value)
         {
             if (opened == value || (value && ((health && health.Dead) || BossCinematicUI.Hidden || StoryBook.BlocksInput || SeasonLoadingScreen.IsLoading))) return;
@@ -144,6 +150,7 @@ namespace DogLife
         }
         public bool MoveItem(string id, Vector2Int at)
         {
+            if(SendNetwork(ValleyNetworkActor.Command.Move,id,x:at.x,y:at.y))return false;
             int equippedSlot = WeaponSlotFor(id);
             int equippedPotion = PotionSlotFor(id);
             if (!ids.Contains(id) && equippedSlot < 0 && equippedPotion < 0) return false;
@@ -177,6 +184,8 @@ namespace DogLife
         }
         bool EquipWeapon(int slot, string id)
         {
+            if(SendNetwork(ValleyNetworkActor.Command.EquipWeapon,id,x:slot))return false;
+            if(slot<0||slot>=2)return false;
             string previous = inventory.SlotInstanceId(slot);
             // 교체되는 장비가 돌아갈 공간을 먼저 확인해 가방이 찼을 때 사라지지 않게 합니다.
             if (WeaponSlotFor(id) < 0 && !string.IsNullOrEmpty(previous))
@@ -188,6 +197,7 @@ namespace DogLife
         }
         bool UnequipWeapon(int slot)
         {
+            if(SendNetwork(ValleyNetworkActor.Command.UnequipWeapon,x:slot))return false;
             string id = inventory.SlotInstanceId(slot);
             if (string.IsNullOrEmpty(id) || !FindBagSpace(id, out var at)) return false;
             positions[id] = at; inventory.ClearSlot(slot); return true;
@@ -211,6 +221,7 @@ namespace DogLife
         }
         bool UnequipPotion(int slot)
         {
+            if(SendNetwork(ValleyNetworkActor.Command.UnequipPotion,x:slot))return false;
             string id = PotionSlotInstanceId(slot);
             if (string.IsNullOrEmpty(id) || !FindBagSpace(id, out var at)) return false;
             positions[id] = at;
@@ -219,6 +230,7 @@ namespace DogLife
         }
         bool EquipPotion(int slot, string id, bool merge = false)
         {
+            if(SendNetwork(ValleyNetworkActor.Command.EquipPotion,id,x:slot,y:merge?1:0))return false;
             var stack = FindPotionStack(id);
             if (stack == null || slot < 0 || slot >= PotionSlotCount) return false;
             int sourceSlot = PotionSlotFor(id);
@@ -289,6 +301,7 @@ namespace DogLife
         }
         public bool TryMergePotions(string sourceId, string targetId)
         {
+            if(SendNetwork(ValleyNetworkActor.Command.Merge,sourceId,targetId))return false;
             var source = FindPotionStack(sourceId);
             var target = FindPotionStack(targetId);
             if (source == null || target == null || source == target || target.count >= PotionStackLimit) return false;
@@ -362,9 +375,14 @@ namespace DogLife
         }
         public void PaintIcon(RawImage icon, string id, Vector2 available)
         {
-            if (!icon) return;
             bool potion = IsPotion(id);
             var item = potion ? null : inventory.FindInstance(id);
+            PaintItemIcon(icon, item, potion, itemAtlas, available);
+        }
+        // 일반 가방과 시체 가방이 같은 아틀라스 크롭·비율을 사용합니다.
+        public static void PaintItemIcon(RawImage icon, InventoryWeapon item, bool potion, Texture2D itemAtlas, Vector2 available)
+        {
+            if (!icon) return;
             icon.enabled = potion || item;
             if (!icon.enabled) return;
             Rect crop; float aspect;
@@ -437,6 +455,24 @@ namespace DogLife
                 if (stack.count == 0) potionStacks.Remove(stack);
             }
             Refresh();
+        }
+        public bool CanUsePotionSlot(int slot, string expectedId, float duration, out string message)
+        {
+            SyncPotionStacks();
+            message = "선택한 칸에 물약이 없습니다.";
+            if (string.IsNullOrEmpty(expectedId) || PotionSlotInstanceId(slot) != expectedId
+                || PotionCountInSlot(slot) <= 0 || !economy) return false;
+            return economy.CanUseHealingPotion(out message, recoveryDuration: duration);
+        }
+        public bool TryUsePotionSlot(int slot, string expectedId, float duration, out string message)
+        {
+            // 마시는 순간에도 같은 칸·같은 묶음인지 확인해 다른 칸의 물약이 소모되지 않게 합니다.
+            if (!CanUsePotionSlot(slot, expectedId, duration, out message)) return false;
+            var stack = FindPotionStack(expectedId);
+            if (!economy.TryUseHealingPotion(out message, recoveryDuration: duration)) return false;
+            stack.count--;
+            if (stack.count == 0) potionStacks.Remove(stack);
+            Refresh(); return true;
         }
         public void BeginDrag(ValleyInventoryItem card, PointerEventData e)
         {

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace DogLife
 {
@@ -10,13 +11,20 @@ namespace DogLife
         public Camera viewCamera;
         public Canvas promptCanvas;
         public RectTransform prompt;
+        public ValleyCorpseWindow corpseWindow;
+        public Image searchProgress, searchTrack;
+        [Min(.1f)] public float corpseSearchDuration = 2;
         public KeyCode pickupKey = KeyCode.F;
         [Min(.1f)] public float pickupDistance = 2.2f;
         [Min(.1f)] public float maximumHeightDifference = 1.25f;
         public Vector2 screenOffset = new Vector2(0, 26);
         public LayerMask obstacleMask = ~0;
         public ValleyWorldItem Target { get; private set; }
+        public SoloPlayerCorpse CorpseTarget { get; private set; }
         readonly RaycastHit[] hits = new RaycastHit[32];
+        SoloPlayerCorpse searchingCorpse;
+        float searchElapsed;
+        public float SearchProgress => searchingCorpse ? Mathf.Clamp01(searchElapsed / Mathf.Max(.1f, corpseSearchDuration)) : 0;
 
         bool CanInteract => inventoryUI && inventoryUI.inventory && inventoryUI.health && !inventoryUI.health.Dead
             && Time.timeScale > 0 && !ValleyInventory.BlocksInput && !SkillWindow.BlocksGameplayInput
@@ -24,17 +32,49 @@ namespace DogLife
             && !StoryBook.BlocksInput && !BossCinematicUI.Hidden && !SeasonLoadingScreen.IsLoading
             && !BossMemoryPickup.InputConsumed;
 
-        void Awake() { HidePrompt(); }
+        void Awake() { CancelSearch(); HidePrompt(); }
         void Update()
         {
-            if (Input.GetKeyDown(pickupKey)) TryPickup();
+            AdvanceInteraction(Input.GetKeyDown(pickupKey), Time.unscaledDeltaTime);
+        }
+        // F 한 번으로 자동 조사하고, 다시 누르거나 조사 가능한 범위를 벗어나면 취소합니다.
+        void AdvanceInteraction(bool pressed, float deltaTime)
+        {
+            if (searchingCorpse && (pressed || !CanInteract || !CanReachCorpse(searchingCorpse)))
+            {
+                CancelSearch();
+                Target = FindTarget();
+                return; // 취소한 입력으로 다른 대상을 바로 조사하거나 줍지 않습니다.
+            }
+            Target = FindTarget();
+            if (!searchingCorpse && pressed)
+            {
+                if (CorpseTarget) { searchingCorpse = CorpseTarget; searchElapsed = 0; }
+                else if (Target) TryPickup();
+            }
+            if (!searchingCorpse) return;
+            searchElapsed += Mathf.Max(0, deltaTime);
+            if (searchProgress) searchProgress.fillAmount = SearchProgress;
+            if (searchElapsed >= Mathf.Max(.1f, corpseSearchDuration))
+            {
+                var corpse = searchingCorpse; CancelSearch();
+                if (corpseWindow && corpseWindow.Open(corpse)) { CorpseTarget = null; HidePrompt(); }
+            }
+        }
+        void CancelSearch()
+        {
+            searchingCorpse = null; searchElapsed = 0;
+            if (searchProgress) searchProgress.fillAmount = 0;
         }
         void LateUpdate()
         {
             Target = FindTarget();
-            if (!prompt || !promptCanvas || !Target) { HidePrompt(); return; }
+            if (searchTrack) searchTrack.gameObject.SetActive(CorpseTarget);
+            if (searchProgress) searchProgress.gameObject.SetActive(CorpseTarget);
+            if (!prompt || !promptCanvas || (!Target && !CorpseTarget)) { HidePrompt(); return; }
             var uiCamera = promptCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : promptCanvas.worldCamera;
-            Vector2 screen = viewCamera.WorldToScreenPoint(Target.PromptPosition);
+            Vector3 screen = viewCamera.WorldToScreenPoint(CorpseTarget ? CorpseTarget.PromptPosition : Target.PromptPosition);
+            if (screen.z <= 0) { HidePrompt(); return; }
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)prompt.parent,
                 screen, uiCamera, out var local)) { HidePrompt(); return; }
             prompt.anchoredPosition = local + screenOffset;
@@ -44,13 +84,22 @@ namespace DogLife
         {
             // 누르는 순간 다시 거리와 가림을 확인해 이전 프레임의 대상을 원격 획득하지 않습니다.
             Target = FindTarget();
+            // 시체는 위의 2초 조사 경로를 통해서만 열고, 바닥 아이템은 기존 한 번 누르기를 유지합니다.
+            if (CorpseTarget) return false;
             if (!Target || !inventoryUI.TryReceiveWorldItem(Target)) return false;
             if (!Target || !Target.Available) { Target = null; HidePrompt(); }
             return true;
         }
         ValleyWorldItem FindTarget()
         {
+            CorpseTarget = null;
             if (!CanInteract || !viewCamera) return null;
+            // 조사 중에는 조준점이 옮겨져도 처음 선택한 시체를 유지합니다.
+            if (searchingCorpse)
+            {
+                if (CanReachCorpse(searchingCorpse)) CorpseTarget = searchingCorpse;
+                return null;
+            }
             var player = inventoryUI.inventory.transform;
             float maximumDistance = pickupDistance * pickupDistance;
             float bestAimDistance = float.PositiveInfinity, bestWorldDistance = float.PositiveInfinity;
@@ -61,6 +110,7 @@ namespace DogLife
             foreach (var item in ValleyWorldItem.ActiveItems)
             {
                 if (!item || !item.Available) continue;
+                var netDrop=item.GetComponent<ValleyNetworkDrop>(); if(ValleyNetworkRules.Active && (!netDrop || !netDrop.IsOwner(ValleyNetworkActor.Local)))continue;
                 Vector3 delta = item.transform.position - player.position;
                 if (Mathf.Abs(delta.y) > maximumHeightDifference) continue;
                 delta.y = 0;
@@ -74,13 +124,36 @@ namespace DogLife
                 // 줍기 거리 안에서는 조준점 거리가 우선이고, 같은 위치에 겹쳤을 때만 몸과의 거리를 비교합니다.
                 if (aimDistance > bestAimDistance
                     || (Mathf.Approximately(aimDistance, bestAimDistance) && distance >= bestWorldDistance)) continue;
-                if (Obstructed(player.position + Vector3.up * .65f, anchor, player, item)
-                    || Obstructed(viewCamera.transform.position, anchor, player, item)) continue;
+                if (Obstructed(player.position + Vector3.up * .65f, anchor, player, item.transform)
+                    || Obstructed(viewCamera.transform.position, anchor, player, item.transform)) continue;
                 bestAimDistance = aimDistance; bestWorldDistance = distance; nearest = item;
             }
+            // 아이템과 시체를 함께 비교하므로 F 한 번에 두 대상을 동시에 처리하지 않습니다.
+            if (corpseWindow && !ValleyNetworkRules.Active)
+                foreach (var corpse in SoloPlayerCorpse.Active)
+                {
+                    if (!CanReachCorpse(corpse)) continue;
+                    Vector3 viewport = viewCamera.WorldToViewportPoint(corpse.PromptPosition);
+                    if (viewport.z <= 0 || viewport.x < .02f || viewport.x > .98f || viewport.y < .03f || viewport.y > .94f) continue;
+                    float aim = ((Vector2)viewCamera.WorldToScreenPoint(corpse.PromptPosition) - cursor).sqrMagnitude;
+                    if (aim >= bestAimDistance) continue;
+                    bestAimDistance = aim; CorpseTarget = corpse; nearest = null;
+                }
             return nearest;
         }
-        bool Obstructed(Vector3 from, Vector3 to, Transform player, ValleyWorldItem item)
+        public bool CanReachCorpse(SoloPlayerCorpse corpse)
+        {
+            if (ValleyNetworkRules.Active || !corpse || !corpse.Available || !inventoryUI || !inventoryUI.inventory || !viewCamera) return false;
+            var player = inventoryUI.inventory.transform;
+            if (corpse.transform == player) return false;
+            Vector3 delta = corpse.PromptPosition - (player.position - Vector3.up * .65f);
+            if (Mathf.Abs(delta.y) > maximumHeightDifference) return false;
+            delta.y = 0;
+            return delta.sqrMagnitude <= pickupDistance * pickupDistance
+                && !Obstructed(player.position + Vector3.up * .1f, corpse.PromptPosition, player, corpse.transform)
+                && !Obstructed(viewCamera.transform.position, corpse.PromptPosition, player, corpse.transform);
+        }
+        bool Obstructed(Vector3 from, Vector3 to, Transform player, Transform item)
         {
             // 벽 너머 아이템은 표시하지 않으며 플레이어 자신의 충돌체는 제외합니다.
             Vector3 delta = to - from;
@@ -92,13 +165,13 @@ namespace DogLife
             for (int i = 0; i < count; i++)
             {
                 var hit = hits[i].collider;
-                if (!hit || hit.transform.IsChildOf(player) || hit.transform.IsChildOf(item.transform)) continue;
+                if (!hit || hit.transform.IsChildOf(player) || hit.transform.IsChildOf(item)) continue;
                 if (hit.GetComponentInParent<ValleyWorldItem>()) continue;
                 return true;
             }
             return false;
         }
         void HidePrompt() { if (prompt && prompt.gameObject.activeSelf) prompt.gameObject.SetActive(false); }
-        void OnDisable() { Target = null; HidePrompt(); }
+        void OnDisable() { CancelSearch(); Target = null; CorpseTarget = null; HidePrompt(); }
     }
 }

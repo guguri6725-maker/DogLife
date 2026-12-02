@@ -29,6 +29,22 @@ namespace DogLife
         Vector3 Right => Vector3.Cross(Vector3.up, owner.SwordFacing);
         Vector3 Home => owner.SwordCentre + Right * 1.32f + owner.SwordFacing * .43f + Vector3.up * .28f;
         Quaternion RestRotation => Quaternion.LookRotation(owner.SwordFacing) * Quaternion.Euler(-12f, 0f, 70f);
+
+        internal void ShowEquipped(PlayerSpiritVisual spirit)
+        {
+            owner = spirit;
+            if (gameObject.activeSelf && visibility > 0f) return;
+            // 공격 시작 위치에 같은 검을 띄워 두고 다음 공격으로 그대로 이어 갑니다.
+            gameObject.SetActive(true);
+            visibility = 1f;
+            transform.localScale = authoredScale;
+            trail = null;
+            tracing = releasing = targetSecond = false;
+            targetStage = -1;
+            var rotation = RestRotation;
+            transform.SetPositionAndRotation(Home - rotation * Vector3.Scale(transform.lossyScale, middleLocal), rotation);
+            BeginFlight(.015f);
+        }
         Vector3 SidePivot(Vector3 swingDirection)
             => owner.SwordCentre + Right * (Vector3.Dot(swingDirection, Right) > .1f ? -.76f : .76f);
 
@@ -121,8 +137,8 @@ namespace DogLife
         void LateUpdate()
         {
             if (!owner || !owner.isActiveAndEnabled) { Stow(); return; }
-            visibility = Mathf.MoveTowards(visibility, releasing ? 0f : 1f, Time.deltaTime * (releasing ? 4.5f : 14f));
-            if (releasing && visibility <= 0f) { Stow(); return; }
+            // 공격 종료 뒤에는 작아져 사라지지 않고 원래 대기 위치로 돌아옵니다.
+            visibility = Mathf.MoveTowards(visibility, 1f, Time.deltaTime * 14f);
             transform.localScale = authoredScale * visibility;
             var scale = transform.lossyScale;
             if (tracing)

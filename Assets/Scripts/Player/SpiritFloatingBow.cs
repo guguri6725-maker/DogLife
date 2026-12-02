@@ -38,7 +38,7 @@ namespace DogLife
         void OnEnable() { appeared = Time.time; }
         void OnDisable() { if (dust) dust.Clear(); }
 
-        internal void Draw(PlayerWeapons weapons, Vector3 centre, float charge)
+        internal void Draw(PlayerWeapons weapons, Vector3 centre, float charge, bool drawing = true)
         {
             var camera = weapons.aimCamera;
             var right = camera ? camera.transform.right : Vector3.Cross(Vector3.up, weapons.AimDirection);
@@ -61,8 +61,12 @@ namespace DogLife
             bowstring.startColor = bowstring.endColor = Color.Lerp(Coral, Honey, charge);
             // The authored nock sits at local Z = -.8 on the shared flight model.
             arrow.transform.SetPositionAndRotation(nock + aim * (.8f * ArrowScale), pose);
-            DrawGrains(transform.InverseTransformPoint(nock), transform.InverseTransformPoint(bow.TransformPoint(top)),
-                transform.InverseTransformPoint(bow.TransformPoint(bottom)), charge);
+            // 평소에는 활만 떠 있고 화살과 응축 입자는 실제로 당길 때만 표시합니다.
+            if (arrow.gameObject.activeSelf != drawing) arrow.gameObject.SetActive(drawing);
+            if (drawing)
+                DrawGrains(transform.InverseTransformPoint(nock), transform.InverseTransformPoint(bow.TransformPoint(top)),
+                    transform.InverseTransformPoint(bow.TransformPoint(bottom)), charge);
+            else dust.Clear();
         }
 
         void DrawGrains(Vector3 nock, Vector3 top, Vector3 bottom, float charge)

@@ -36,11 +36,12 @@ namespace DogLife
         Color[] pixels;
         PlayerMotor motor;
         CapsuleCollider capsule;
+        ValleyPotionUse potionUse;
         Quaternion bodyTilt = Quaternion.identity;
 
         void ResetGrounding()
         {
-            motor=GetComponent<PlayerMotor>();capsule=GetComponent<CapsuleCollider>();
+            motor=GetComponent<PlayerMotor>();capsule=GetComponent<CapsuleCollider>();potionUse=GetComponent<ValleyPotionUse>();
             bodyTilt=Quaternion.identity;
             hasTransitionPose=false;
             for(int i=0;i<4;i++){footOffsets[i]=Vector3.zero;footNormals[i]=Vector3.up;}
@@ -137,8 +138,23 @@ namespace DogLife
                 float soleWeight=found ? 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.03f,.16f,footLift)) : 0;
                 SolveLeg(upper,lower,ankle,toe,footOffsets[leg],footNormals[leg],soleWeight);
             }
+            // 마실 때만 목·머리를 작게 들어 올리고 기존 보행과 발 접지는 그대로 유지합니다.
+            float drink = potionUse ? potionUse.DrinkPoseWeight : 0;
+            if (drink > 0 && !dying)
+            {
+                var nod = Around(Joint(6), Quaternion.Euler((-8f + Mathf.Sin(Time.time * 16f) * 1.2f) * drink, 0, 0));
+                skin[6] = nod * skin[6]; skin[7] = nod * skin[7];
+            }
             properties.SetMatrixArray(SkinMatrices,skin);
             properties.SetFloat(UseSkinMatrices,1);
+        }
+        internal Vector3 AnimatedMouthPosition(Vector3 bindWorld)
+        {
+            if (!particleRenderer || pixels == null) return bindWorld;
+            // 실제 주둥이 메시의 머리/목 웨이트와 같은 비율로 병 입구도 따라갑니다.
+            var point = particleRenderer.transform.InverseTransformPoint(bindWorld);
+            point = skin[7].MultiplyPoint3x4(point) * .87f + skin[6].MultiplyPoint3x4(point) * .13f;
+            return particleRenderer.transform.TransformPoint(point);
         }
         void SolveLeg(int upper,int lower,int ankle,int toe,Vector3 offset,Vector3 normal,float soleBlend)
         {

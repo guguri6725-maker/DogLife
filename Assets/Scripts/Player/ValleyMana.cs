@@ -9,7 +9,8 @@ namespace DogLife
         [Min(0)] public float regeneration;
         public float Current { get; private set; }
         void Awake() { Current = maximum; }
-        void Update() { Current = Mathf.Clamp(Current + regeneration * Time.deltaTime, 0, maximum); }
+        public void ApplyNetworkValue(float value) { Current = Mathf.Clamp(value, 0, maximum); }
+        void Update() { if(!ValleyNetworkRules.CanDamage)return; Current = Mathf.Clamp(Current + regeneration * Time.deltaTime, 0, maximum); }
         public bool TrySpend(float amount)
         {
             if (amount < 0 || Current < amount) return false;

@@ -48,6 +48,7 @@ namespace DogLife
         Quaternion[] wrists = new Quaternion[4];
         float[] upperLengths = new float[4], lowerLengths = new float[4];
         Vector3 direction, initialForward;
+        readonly System.Collections.Generic.Dictionary<CombatHealth,float> networkLaserHits=new System.Collections.Generic.Dictionary<CombatHealth,float>();
         CombatHealth health, playerHealth;
         MaterialPropertyBlock coreBlock;
         Color baseTint;
@@ -66,6 +67,8 @@ namespace DogLife
             if (player) playerHealth = player.GetComponent<CombatHealth>();
             lastPatternEnd = Time.time;
         }
+        public void SetNetworkTarget(Transform target)
+        { player=target;playerHealth=target?target.GetComponent<CombatHealth>():null;}
         public bool TryBegin()
         {
             if (encounter && !encounter.CanAttack) return false;
@@ -95,7 +98,7 @@ namespace DogLife
         }
         void Update()
         {
-            if ((health && health.Dead) || !player || (playerHealth && playerHealth.Dead))
+            if ((health && health.Dead) || !player || (playerHealth && playerHealth.Dead && !ValleyNetworkRules.Active))
             { if (Active) Finish(); return; }
             if (!Active)
             {
@@ -180,7 +183,7 @@ namespace DogLife
             for (int i = 0; i < count; i++)
             {
                 var h = hits[i];
-                if (h.transform.IsChildOf(player)) continue;
+                if (h.transform.IsChildOf(player) || (ValleyNetworkRules.Active && h.collider.GetComponentInParent<PlayerMotor>())) continue;
                 // 코어 내부의 몸통만 제외합니다. 앞팔과 손은 광선과 피해를 실제로 가립니다.
                 if (h.transform.IsChildOf(transform) && !IsFrontArm(h.transform)) continue;
                 if (h.distance < distance) { distance = h.distance; normal = h.normal; }
@@ -206,6 +209,18 @@ namespace DogLife
                     float a = i * Mathf.PI * 2 / 48;
                     impactRing.SetPosition(i, BeamEnd + normal * .04f + (right * Mathf.Cos(a) + up * Mathf.Sin(a)) * radius);
                 }
+            }
+            if(ValleyNetworkRules.Server)
+            {
+                if(!fire)return;
+                for(int i=0;i<count;i++)
+                {
+                    var hp=hits[i].collider.GetComponentInParent<CombatHealth>();
+                    if(!hp||!hp.player||hits[i].distance>distance||hp.Dead)continue;
+                    if(networkLaserHits.TryGetValue(hp,out var until)&&Time.time<until)continue;
+                    hp.Damage(1);networkLaserHits[hp]=Time.time+damageInterval;
+                }
+                return;
             }
             if (!fire || Time.time < nextDamage || !playerHealth) return;
             // 매 프레임 피해를 주지 않고, 실제 광선에 닿았을 때만 기존 대시 무적을 거쳐 처리합니다.

@@ -23,6 +23,8 @@ namespace DogLife
         PlayerInventory inventory;
         CombatHealth health;
         ShibaParticleAnimation shibaAnimation;
+        ValleyPotionUse potionUse;
+        SoloPlayerCorpse soloCorpse;
         MaterialPropertyBlock particleProperties;
         Material swordSweep;
         SpiritFlyingSword flyingSword;
@@ -61,6 +63,8 @@ namespace DogLife
             inventory = GetComponent<PlayerInventory>();
             health = GetComponent<CombatHealth>();
             shibaAnimation = GetComponent<ShibaParticleAnimation>();
+            potionUse = GetComponent<ValleyPotionUse>();
+            soloCorpse = GetComponent<SoloPlayerCorpse>();
             groundLayers = motor.groundMask.value | 1;
         }
 
@@ -86,6 +90,8 @@ namespace DogLife
         void OnDisable()
         {
             if (combat.SpiritBow) combat.Cancel();
+            combat.HideEquippedSpiritBow();
+            if (potionUse) potionUse.Deselect();
             StowSword();
             motor.Dashed -= OnDash;
             EndDashVisual();
@@ -99,7 +105,8 @@ namespace DogLife
 
         void HideHeldModel()
         {
-            if (!combat.GuidedSword) StowSword();
+            if (!inventory.EquippedWeapon || inventory.EquippedWeapon.weaponCategory != InventoryWeapon.WeaponCategory.Sword)
+                StowSword();
             // Keep the equipment object and its sockets available to projectile and inventory logic.
             var held = inventory.EquippedVisual;
             if (!held) return;
@@ -186,15 +193,34 @@ namespace DogLife
         internal SpiritSwordCut Cut(Vector3 direction, float reach, int stage, bool second)
             => new SpiritSwordCut(capsule.bounds, direction, reach, stage, second);
 
-        internal void PrepareSword(float reach, int stage, float windupTime)
+        bool EnsureSword()
         {
             if (!flyingSword)
             {
                 var prefab = Resources.Load<GameObject>("VFX/SpiritFlyingSword");
-                if (!prefab) return;
+                if (!prefab) return false;
                 flyingSword = Instantiate(prefab, transform).GetComponent<SpiritFlyingSword>();
             }
+            return flyingSword;
+        }
+
+        internal void PrepareSword(float reach, int stage, float windupTime)
+        {
+            if (!EnsureSword()) return;
             flyingSword.Prepare(this, reach, stage, windupTime);
+        }
+
+        void UpdateEquippedWeapons()
+        {
+            // 공격에 쓰던 프리팹 한 개를 대기 중에도 재사용하며 교체·해제·사망 때 숨깁니다.
+            var equipped = inventory.EquippedWeapon;
+            bool showSword = equipped && equipped.weaponCategory == InventoryWeapon.WeaponCategory.Sword
+                && !(potionUse && potionUse.IsHolding)
+                && combat.isActiveAndEnabled && motor.isActiveAndEnabled
+                && !motor.IsDashing && !motor.IsKnockedBack && !(health && health.Dead);
+            if (showSword && EnsureSword()) flyingSword.ShowEquipped(this);
+            else StowSword();
+            combat.UpdateEquippedSpiritBow(this);
         }
 
         internal void StowSword()
@@ -351,6 +377,8 @@ namespace DogLife
             if (health && health.Dead) deathFade = shibaAnimation ? shibaAnimation.DeathFade
                 : Mathf.MoveTowards(deathFade, 1, Time.unscaledDeltaTime * .9f);
             else deathFade = 0;
+            // 솔로 조사 가능한 시체는 사망 자세만 유지하고 소멸시키지 않습니다.
+            if (soloCorpse && soloCorpse.Available) deathFade = 0;
             var motion = particleBody.transform.parent;
             motion.position = position;
             var facing = Vector3.ProjectOnPlane(motor.Facing, Vector3.up);
@@ -390,7 +418,7 @@ namespace DogLife
             particleProperties.SetFloat(DashSurfaceHidden,
                 scatter);
             if(shibaAnimation)shibaAnimation.Advance(particleProperties,localVelocity,motor.Grounded,
-                motor.Crouching,motor.IsDashing,combat.IsAttacking||combat.IsCharging,health&&health.Dead);
+                motor.Crouching,motor.IsDashing,combat.IsAttacking||combat.IsCharging||(potionUse&&potionUse.IsDrinking),health&&health.Dead);
             var reach = extension > 0
                 ? particleBody.transform.InverseTransformVector(strikeDirection * strikeDistance) : Vector3.zero;
             UpdateEffectBounds(dashPath, scatter, reach, extension);
@@ -403,6 +431,8 @@ namespace DogLife
             particleProperties.SetVector(Response, new Vector4(windup, airborne, localLag.x, localLag.z));
             particleBody.SetPropertyBlock(particleProperties);
             UpdateShadow(position + Vector3.up * .62f, scatter);
+            UpdateEquippedWeapons();
+            if (potionUse) potionUse.UpdatePresentation();
         }
 
         void UpdateEffectBounds(Vector3 dashPath, float scatter, Vector3 reach, float extension)

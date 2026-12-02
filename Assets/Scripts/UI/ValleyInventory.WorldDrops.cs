@@ -10,6 +10,8 @@ namespace DogLife
 
         bool OutsideInventory(Vector2 screenPosition)
         {
+            if (ValleyCorpseWindow.IsOpen && RectTransformUtility.RectangleContainsScreenPoint(
+                (RectTransform)ValleyCorpseWindow.Instance.windowRoot.transform, screenPosition, null)) return false;
             // 장비칸이나 창 안의 여백에 놓은 것은 버리기로 처리하지 않습니다.
             if (inventoryPanels != null && inventoryPanels.Length > 0)
             {
@@ -21,7 +23,8 @@ namespace DogLife
         }
         public bool DropWorldItem(string id)
         {
-            if (!opened || !inventory || !health || health.Dead || string.IsNullOrEmpty(id)) return false;
+            if(SendNetwork(ValleyNetworkActor.Command.Drop,id))return false;
+            if ((!opened && !ValleyNetworkRules.Server) || !inventory || !health || health.Dead || string.IsNullOrEmpty(id)) return false;
             SyncPotionStacks();
             var stack = FindPotionStack(id);
             var weapon = stack == null ? inventory.FindInstance(id) : null;
@@ -32,7 +35,15 @@ namespace DogLife
             // 생성과 착지 위치를 확보한 뒤 소지품을 빼서 실패 시 아이템이 사라지지 않습니다.
             var orientation = Quaternion.FromToRotation(Vector3.up, ground.normal) * Quaternion.Euler(0, inventory.transform.eulerAngles.y, 0);
             var placement = ground.point + ground.normal * .015f;
-            var dropped = Instantiate(prefab, placement, orientation);
+            ValleyWorldItem dropped;
+            if(ValleyNetworkRules.Active)
+            {
+                var owner=ValleyNetworkRules.Actor(this);
+                var obj=owner.Runner.Spawn(prefab.GetComponent<Fusion.NetworkObject>(),placement,orientation,owner.Object.InputAuthority,
+                    (runner, spawned)=>{var drop=spawned.GetComponent<ValleyNetworkDrop>();drop.Placement=placement;drop.Orientation=orientation;drop.Owner=owner.Object.InputAuthority.PlayerId;drop.Count=stack!=null?stack.count:0;drop.InstanceId=weapon?id:"";});
+                dropped=obj.GetComponent<ValleyWorldItem>();
+            }
+            else dropped = Instantiate(prefab, placement, orientation);
             int count = stack != null ? stack.count : 0;
             if (stack != null)
             {

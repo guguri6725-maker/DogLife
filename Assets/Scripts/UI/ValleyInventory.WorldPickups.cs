@@ -6,6 +6,13 @@ namespace DogLife
     {
         public bool TryReceiveWorldItem(ValleyWorldItem item)
         {
+            var net = ValleyNetworkRules.Actor(this); var drop=item?item.GetComponent<ValleyNetworkDrop>():null;
+            if(net && net.Ready)
+            {
+                if(!drop || !drop.IsOwner(net))return false;
+                if(net.Request(ValleyNetworkActor.Command.Pickup,x:(int)drop.Object.Id.Raw))return false;
+                if(!drop.CanRecover(net))return false;
+            }
             if (!item || !item.Available || !inventory || !health || health.Dead) return false;
             Refresh();
             if (item.PotionCount > 0)

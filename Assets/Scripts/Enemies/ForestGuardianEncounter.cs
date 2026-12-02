@@ -70,7 +70,7 @@ namespace DogLife
             if (animator) { animator.speed = 1; animator.Play(Idle, 0, 0); }
         }
 
-        bool Contains(Vector3 point)
+        public bool Contains(Vector3 point)
         {
             // 비활성 BoxCollider도 구역 표시로 쓸 수 있도록 로컬 크기로 검사합니다.
             return arena && new Bounds(arena.center, arena.size).Contains(arena.transform.InverseTransformPoint(point));
@@ -95,6 +95,44 @@ namespace DogLife
             // 방 밖에서 쏜 공격이나 귀환 중 공격은 경계 밖으로 보스를 끌어내지 않습니다.
             if (amount > 0 && State == Behaviour.Waiting && PlayerInArena) Alert();
         }
+        bool previousNetworkAttack;
+        int lastNetworkTarget;
+        public void NotifyAttacker(Transform attacker)
+        {
+            if(!ValleyNetworkRules.Server || State!=Behaviour.Waiting || !attacker || !Contains(attacker.position))return;
+            SetNetworkTarget(attacker); Alert();
+        }
+        void SelectNetworkTarget()
+        {
+            bool finished=previousNetworkAttack&&!AttackActive; previousNetworkAttack=AttackActive;
+            if(AttackActive) { if(!player)CancelAttacks(); return; }
+            bool valid=player&&Contains(player.position)&&playerHealth&&!playerHealth.Dead&&ValleyNetworkRules.Actor(player);
+            if(valid && !finished && State!=Behaviour.Waiting)return;
+            ValleyNetworkActor best=null;
+            foreach(var candidate in ValleyNetworkActor.Players)
+            {
+                if(!candidate||!candidate.Ready||candidate.Health.Dead||!Contains(candidate.motor.transform.position))continue;
+                if(State==Behaviour.Waiting)
+                {
+                    SetNetworkTarget(candidate.motor.transform);
+                    if(CanSeePlayer()){best=candidate;break;}
+                    continue;
+                }
+                if(best==null || (candidate.Object.InputAuthority.PlayerId>lastNetworkTarget &&
+                    (best.Object.InputAuthority.PlayerId<=lastNetworkTarget || candidate.Object.InputAuthority.PlayerId<best.Object.InputAuthority.PlayerId)))best=candidate;
+            }
+            if(best){SetNetworkTarget(best.motor.transform);lastNetworkTarget=best.Object.InputAuthority.PlayerId;}
+        }
+        void SetNetworkTarget(Transform target)
+        {
+            if(player==target)return;
+            player=target;playerHealth=target?target.GetComponent<CombatHealth>():null;
+            if(slam)slam.player=target;
+            if(laser)laser.SetNetworkTarget(target);
+            if(charge)charge.SetNetworkTarget(target);
+            if(roar)roar.SetNetworkTarget(target);
+            ResetObservation();ClearOrbit();
+        }
         void Alert()
         {
             State = Behaviour.Alerted; alertUntil = Time.time + reactionSeconds; noticed = 0;
@@ -103,6 +141,7 @@ namespace DogLife
 
         void Update()
         {
+            if(ValleyNetworkRules.Active)SelectNetworkTarget();
             if (!agent || !animator) return;
             ObservePlayer();
             if (health && health.Dead)
@@ -111,7 +150,7 @@ namespace DogLife
                 return;
             }
             if ((State == Behaviour.Chasing || State == Behaviour.Alerted)
-                && (!PlayerInArena || (playerHealth && playerHealth.Dead))) BeginReturn();
+                && !AttackActive && (!PlayerInArena || (playerHealth && playerHealth.Dead))) BeginReturn();
             if (State == Behaviour.Waiting)
             {
                 StopNavigation(); SetLocomotion(false);

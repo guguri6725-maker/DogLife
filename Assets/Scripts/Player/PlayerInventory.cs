@@ -90,6 +90,7 @@ namespace DogLife
         }
         public bool SelectSlot(int slot)
         {
+            var net=ValleyNetworkRules.Actor(this); if(net&&net.Request(ValleyNetworkActor.Command.Weapon,x:slot))return false;
             EnsureInstances();if(slot<0||slot>1||string.IsNullOrEmpty(quickSlotIds[slot]))return false;
             if(activeSlot==slot&&equippedInstanceId==quickSlotIds[slot])return true;
             activeSlot=slot;SyncSlot();return true;
@@ -115,6 +116,7 @@ namespace DogLife
         }
         void Update()
         {
+            if (!ValleyNetworkRules.Local(this)) return;
             if(Input.GetKeyDown(KeyCode.Alpha1)||Input.GetKeyDown(KeyCode.Keypad1))TryQuickSwap(0);
             else if(Input.GetKeyDown(KeyCode.Alpha2)||Input.GetKeyDown(KeyCode.Keypad2))TryQuickSwap(1);
         }
@@ -130,6 +132,15 @@ namespace DogLife
             if(equippedInstanceId==id){equippedWeapon=null;equippedInstanceId=null;Apply();}
             else Changed?.Invoke();
             return true;
+        }
+        public void ApplyNetworkInventory(ValleyInventory.NetworkBag data, InventoryWeapon[] catalog)
+        {
+            bool changed = equippedInstanceId != data.slots[data.active];
+            ownedWeapons.Clear(); instanceIds.Clear();
+            for (int i=0;i<data.weapons.Length;i++) { var item=System.Array.Find(catalog,w=>w&&w.name==data.weapons[i]); if(item){ownedWeapons.Add(item);instanceIds.Add(data.ids[i]);} }
+            quickSlotIds=(string[])data.slots.Clone(); activeSlot=data.active; slotsInitialized=true;
+            equippedInstanceId=quickSlotIds[activeSlot]; equippedWeapon=FindInstance(equippedInstanceId);
+            if(changed)Apply();
         }
         void Apply()
         {

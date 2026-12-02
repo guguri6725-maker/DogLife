@@ -133,7 +133,7 @@ namespace DogLife
         {
             if(!MonsterHurtbox.Accepts(collider)||collider.transform.IsChildOf(owner))return false;
             var health=collider.GetComponentInParent<CombatHealth>();
-            if(!health||health.player||health.Dead)return false;
+            if(!ValleyNetworkRules.CanHit(health,owner)||health.Dead)return false;
             if(chasing&&(returning||Time.time<nextChaseHit))return false;
             if((returning?inward:outward).Add(health))
             {
@@ -205,7 +205,7 @@ namespace DogLife
             {
                 if(!MonsterHurtbox.Accepts(hit.collider)||hit.transform.IsChildOf(owner))continue;
                 var health=hit.collider.GetComponentInParent<CombatHealth>();
-                if(health&&health.player)continue;
+                if(health&&health.player&&!ValleyNetworkRules.CanHit(health,owner))continue;
                 if(health)
                 {
                     HitEnemy(hit.collider,transform.position+direction*hit.distance);

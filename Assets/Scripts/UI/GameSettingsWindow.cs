@@ -67,7 +67,8 @@ namespace DogLife
         {
             foreach(var button in GetComponentsInChildren<Button>(true))
                 // 새 계곡 HUD는 설정 바로가기를 표시하지 않고 Esc 메뉴만 유지합니다.
-                if(button.name=="Open Settings")button.gameObject.SetActive(!FindFirstObjectByType<TitleScreen>()&&!FindFirstObjectByType<ValleyHUD>());
+                // 별도 로비도 자체 설정 아이콘을 사용하므로 기존 전투용 바로가기를 숨깁니다.
+                if(button.name=="Open Settings")button.gameObject.SetActive(!FindFirstObjectByType<TitleScreen>()&&!FindFirstObjectByType<ValleyHUD>()&&!FindFirstObjectByType<ValleyLobbyPresentation>());
                 else if(button.name=="ReturnTitle")button.gameObject.SetActive(!FindFirstObjectByType<TitleScreen>());
         }
         void SceneChanged(Scene oldScene,Scene newScene){if(IsOpen)Close();UpdateLauncher();}
@@ -91,7 +92,8 @@ namespace DogLife
                 }
                 renderScale.enabled=WorldRenderScale.Scale<.999f;
             }
-            if(!ValleyInventory.BlocksInput&&!SeasonTrialRecords.IsOpen&&!SeasonLoadingScreen.IsLoading&&!StoryBook.BlocksInput&&!SkillWindow.IsOpen&&!EconomyWindow.BlocksInput&&(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.F10)))Toggle();
+            // 사설방 창을 닫은 Esc가 같은 프레임에 설정창까지 열지 않도록 합니다.
+            if(!ValleyCustomLobbyWindow.BlocksSettingsShortcut&&!ValleyInventory.BlocksInput&&!SeasonTrialRecords.IsOpen&&!SeasonLoadingScreen.IsLoading&&!StoryBook.BlocksInput&&!SkillWindow.IsOpen&&!EconomyWindow.BlocksInput&&(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.F10)))Toggle();
             if(AwaitingConfirmation)
             {
                 float remaining=deadline-Time.unscaledTime;
@@ -111,7 +113,7 @@ namespace DogLife
             CombatFeedback.CancelGlobalHitSlow();
             previousTimeScale=Time.timeScale;previousCursor=Cursor.lockState;previousCursorVisible=Cursor.visible;
             draft=GameGraphicsSettings.Current.Copy();audioSettings.Begin();
-            panel.SetActive(true);Time.timeScale=0;Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
+            panel.SetActive(true);Time.timeScale=ValleyNetworkRules.Active?1:0;Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
             RefreshDamageNumbers();
             consumedFrame=Time.frameCount;elapsed=0;frames=0;liveFps.text="FPS 측정 중";RefreshSelection();
         }
@@ -128,6 +130,7 @@ namespace DogLife
         {
             if(Applying||AwaitingConfirmation||SeasonLoadingScreen.IsLoading)return;
             Close();
+            if(ValleyNetworkRules.Active){ValleyFusionRoomService.Instance.LeaveRoom();return;}
             SeasonLoadingScreen.Load("Assets/Scenes/Title.unity");
         }
         public void SelectLimit(int index)

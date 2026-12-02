@@ -41,6 +41,7 @@ namespace DogLife
             initialized = true; collected = false;
             if (isActiveAndEnabled && !activeItems.Contains(this)) activeItems.Add(this);
         }
+        public void ApplyNetworkCount(int value) { PotionCount=Mathf.Max(0,value); }
         public void RemovePotions(int count)
         {
             PotionCount = Mathf.Max(0, PotionCount - Mathf.Max(0, count));
@@ -50,6 +51,7 @@ namespace DogLife
         {
             // Destroy가 다음 프레임에 처리되어도 같은 아이템을 두 번 획득하지 않습니다.
             collected = true;
+            var net=GetComponent<ValleyNetworkDrop>(); if(net&&net.Object&&net.Object.IsValid){net.Remove();return;}
             gameObject.SetActive(false);
             Destroy(gameObject);
         }

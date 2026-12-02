@@ -15,6 +15,12 @@ namespace DogLife
         [SerializeField, Min(0)] float healingPotionCooldown=5f;
         float nextHealingPotionAt;
         public float HealingPotionCooldownRemaining=>Mathf.Max(0,nextHealingPotionAt-Time.time);
+        float potionRecoveryStarted, potionRecoveryDuration, potionRecoveryApplied;
+        CombatHealth potionRecoveryTarget;
+        public float HealingPotionEffectRemaining => potionRecoveryDuration > 0
+            ? Mathf.Max(0, potionRecoveryDuration - (Time.time - potionRecoveryStarted)) : 0;
+        public float HealingPotionEffectProgress => potionRecoveryDuration > 0
+            ? Mathf.Clamp01((Time.time - potionRecoveryStarted) / potionRecoveryDuration) : 0;
         public void SetHealingPotions(int value){healingPotions=Mathf.Max(0,value);}
         // 구매는 보관만 하고, 실제 사용에 성공했을 때만 한 개를 소모합니다.
         public bool TryBuyHealingPotion(int price)
@@ -22,20 +28,54 @@ namespace DogLife
             if(healingPotions==int.MaxValue||!Spend(price))return false;
             healingPotions++;return true;
         }
-        public bool TryUseHealingPotion(out string message, bool fromInventory=false)
+        public bool CanUseHealingPotion(out string message, bool fromInventory=false, float recoveryDuration=0)
         {
             message="지금은 물약을 사용할 수 없습니다.";
             // 가방 안의 물약 클릭만 허용하며 다른 창·연출·사망·쿨타임 제한은 그대로 적용합니다.
             bool inventoryUse=fromInventory&&ValleyInventory.IsOpen&&ValleyInventory.Instance.economy==this;
             bool inputBlocked=inventoryUse?SkillWindow.BlocksMovementInput:SkillWindow.BlocksGameplayInput;
-            if(!inventory||BossCinematicUI.Hidden||StoryBook.BlocksInput||GameSettingsWindow.IsOpen||EconomyWindow.BlocksInput||inputBlocked||SeasonLoadingScreen.IsLoading||Time.timeScale<=0)return false;
+            if(!inventory || (!ValleyNetworkRules.Active && (BossCinematicUI.Hidden||StoryBook.BlocksInput||GameSettingsWindow.IsOpen||EconomyWindow.BlocksInput||inputBlocked||SeasonLoadingScreen.IsLoading||Time.timeScale<=0)))return false;
             var hp=inventory.GetComponent<CombatHealth>();
             if(!hp||hp.Dead||hp.RecoveryBlocked)return false;
             if(healingPotions<=0){message="회복 물약이 없습니다.";return false;}
-            // 게임 시간 기준으로 재사용을 제한하므로 일시정지 중에는 쿨타임도 멈춥니다.
-            if(HealingPotionCooldownRemaining>0){message="물약 재사용까지 "+Mathf.CeilToInt(HealingPotionCooldownRemaining)+"초";return false;}
-            if(!hp.TryHeal(1)){message="체력이 가득 찼습니다.";return false;}
-            healingPotions--;nextHealingPotionAt=Time.time+healingPotionCooldown;message="체력 1칸 회복";return true;
+            // 지속 회복 물약은 풀피·회복 중에도 사용하고, 기존 즉시 회복 방식만 제한을 유지합니다.
+            if(recoveryDuration<=0)
+            {
+                if(HealingPotionCooldownRemaining>0||HealingPotionEffectRemaining>0){message="회복 물약 효과가 진행 중입니다.";return false;}
+                if(hp.Current>=hp.maxHealth){message="체력이 가득 찼습니다.";return false;}
+            }
+            return true;
+        }
+        public bool TryUseHealingPotion(out string message, bool fromInventory=false, float recoveryDuration=0)
+        {
+            if(!CanUseHealingPotion(out message,fromInventory,recoveryDuration))return false;
+            var hp=inventory.GetComponent<CombatHealth>();
+            if(recoveryDuration>0)
+            {
+                // 재사용 시 이 프레임까지의 회복을 반영한 뒤 시간만 초기화합니다. 회복 속도는 중첩하지 않습니다.
+                UpdatePotionRecovery();
+                potionRecoveryTarget=hp;potionRecoveryStarted=Time.time;
+                potionRecoveryDuration=recoveryDuration;potionRecoveryApplied=0;
+            }
+            else if(!hp.TryHeal(1))return false;
+            healingPotions--;nextHealingPotionAt=recoveryDuration>0?0:Time.time+healingPotionCooldown;
+            message=recoveryDuration>0?"체력 1칸을 서서히 회복합니다.":"체력 1칸 회복";return true;
+        }
+        public void ApplyNetworkRecovery(float remaining)
+        { potionRecoveryDuration = remaining > 0 ? 5 : 0; potionRecoveryStarted = Time.time - (5 - remaining); }
+        public void BecomeLocalEconomy() { Instance = this; }
+        void Update() { if(ValleyNetworkRules.CanDamage)UpdatePotionRecovery(); }
+        void UpdatePotionRecovery()
+        {
+            if(potionRecoveryDuration<=0)return;
+            if(!potionRecoveryTarget||potionRecoveryTarget.Dead||potionRecoveryTarget.RecoveryBlocked)
+            {potionRecoveryDuration=0;return;}
+            // 누적 목표량의 차이만 회복해 프레임률과 일시정지에 관계없이 총 한 칸을 유지합니다.
+            float amount=HealingPotionEffectProgress;
+            float delta=amount-potionRecoveryApplied;
+            if(delta>0)potionRecoveryTarget.TryHeal(delta);
+            potionRecoveryApplied=amount;
+            if(amount>=1)potionRecoveryDuration=0;
         }
         public static RunEconomy Instance {get;private set;}
         static List<InventoryWeapon> carried;
@@ -51,12 +91,13 @@ namespace DogLife
         static void ResetRun(){Instance=null;carried=null;destination=null;carriedRelics=null;}
         void Awake()
         {
-            Instance=this;
+            if(ValleyNetworkRules.Local(this))Instance=this;
             // F5 재시작이나 타이틀에서 새로 입장하면 상품과 합성 사용 기록도 초기화합니다.
             if(carried==null||gameObject.scene.path!=destination)EconomyStation.ResetForNewRun();
         }
         void Start()
         {
+            if(ValleyNetworkRules.Active)return;
             if(SeasonRunSave.Apply(this)){ClearCarry();SeasonRunSave.RecordEntry(this);return;}
             if(carried!=null&&gameObject.scene.path==destination)
             {

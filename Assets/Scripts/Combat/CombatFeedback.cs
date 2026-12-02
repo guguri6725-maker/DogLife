@@ -28,7 +28,7 @@ namespace DogLife
             // 대시 중에는 모든 명중 슬로를 막고, 화살·부메랑은 공중에서도 생략합니다.
             var motor=GetComponent<PlayerMotor>();
             if(motor&&(motor.IsDashing||((boomerangHit||bowHit)&&!motor.Grounded)))return;
-            if(!hitSlowEnabled||slowOwner||Time.unscaledTime<nextSlow||!Mathf.Approximately(Time.timeScale,1f)
+            if(ValleyNetworkRules.Active || !hitSlowEnabled||slowOwner||Time.unscaledTime<nextSlow||!Mathf.Approximately(Time.timeScale,1f)
                 ||SkillWindow.BlocksGameplayInput||StoryBook.BlocksInput||BossCinematicUI.Hidden||PlayerDeathSequence.IsActive||SeasonLoadingScreen.IsLoading)return;
             savedScale=Time.timeScale;savedFixed=Time.fixedDeltaTime;slowOwner=this;
             slowStarted=Time.unscaledTime;bool heavy=power>=1.4f;
@@ -130,13 +130,22 @@ namespace DogLife
                 if(bone)break;
             }
         }
+        public void ReplayNetworkContact(Vector3 point,Vector3 direction) { OutgoingContact?.Invoke(point,direction); }
         public static bool Paused(Component actor)
         {var feedback=actor.GetComponent<CombatFeedback>();return feedback&&feedback.IsStopped;}
         public static bool DealDamage(CombatHealth target,float amount,Vector3 contact,Vector3 direction,float power,Transform attacker,Color tint,bool useFullPlayerDamage=false,bool emphasized=false,int numberGroup=0,bool rangedHit=false,bool hitSlow=true,bool cameraFeedback=true,bool boomerangHit=false,bool lightMeleeHit=false,bool bowHit=false)
         {
-            if(!target)return false;
+            if(!target || !ValleyNetworkRules.CanDamage)return false;
+            if (attacker && target.TryGetComponent<ForestGuardianEncounter>(out var encounter)) encounter.NotifyAttacker(attacker);
             float before=target.Current;target.Damage(amount,useFullPlayerDamage,emphasized,numberGroup,contact);
             if(target.Current>=before)return false;
+            if(ValleyNetworkRules.Server)
+            {
+                var source=ValleyNetworkRules.Actor(attacker);int id=source&&source.Ready?source.Object.InputAuthority.PlayerId:0;
+                var actor=ValleyNetworkRules.Actor(target);var boss=target.GetComponent<ValleyNetworkBoss>();
+                if(actor&&actor.Ready)actor.ReportImpact(contact,direction,power,tint,id);
+                else if(boss)boss.ReportImpact(contact,direction,power,tint,id);
+            }
             // 실제 피해가 들어간 플레이어 공격에만 추가 명중 충격을 줍니다.
             if(!target.player&&attacker&&attacker.GetComponent<PlayerWeapons>())
             {

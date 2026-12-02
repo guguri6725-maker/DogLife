@@ -86,11 +86,12 @@ namespace DogLife
             if (visualRoot) { visualScale = visualRoot.localScale; visualPosition = visualRoot.localPosition; }
         }
         void Update() {
+            if (!ValleyNetworkRules.Local(this) || GetComponent<CombatHealth>().Dead) return;
             if (!waterMovement) waterMovement = GetComponent<PlayerWaterMovement>();
             if (SkillWindow.BlocksMovementInput) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
             if (!readInput) return;
             // 소지품을 조작하는 커서는 자유롭게 두면서 키보드 이동은 계속 받습니다.
-            if (Cursor.lockState != CursorLockMode.Locked && !ValleyInventory.IsOpen) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
+            if (Cursor.lockState != CursorLockMode.Locked && !ValleyInventory.IsOpen && !ValleyCorpseWindow.IsOpen) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
             MoveInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             // 도끼처럼 이동이 잠긴 공격도 뒤로 입력하면 접근 보정부터 취소합니다.
             if(approachCollider&&Vector3.Dot(MoveDirection,approachDirection)<-.05f)CancelMeleeApproach();
@@ -229,6 +230,7 @@ namespace DogLife
             return false;
         }
         void FixedUpdate() {
+            if (!ValleyNetworkRules.Local(this) || body.isKinematic) return;
             // 캡슐 하단에서 지면을 검사하고 수직 벽은 바닥에서 제외합니다.
             var b = capsule.bounds;
             var origin = new Vector3(b.center.x, b.min.y + capsule.radius + .08f, b.center.z);
@@ -258,6 +260,15 @@ namespace DogLife
         }
         public void Respawn() { CancelMeleeApproach();if(waterMovement)waterMovement.Leave(); dashInvulnerableUntil=0;movementSlowUntil=0;knockbackUntil=0;wallNormals.Clear(); ClearJumpInput(); body.position = spawn; body.linearVelocity = Vector3.zero; }
         public void SetRespawnPoint(Vector3 point) { spawn = point; }
+        // 원격 몸체의 걷기·대시 연출만 갱신하고 물리는 소유자에서 실행합니다.
+        public void ApplyNetworkPose(Vector3 facing, Vector2 move, int flags, float cooldown)
+        {
+            MoveInput = move; Grounded = (flags & 1) != 0; SetCrouching((flags & 4) != 0);
+            bool wasDashing = IsDashing; dashDirection = facing; dashUntil = (flags & 2) != 0 ? Time.time + .1f : 0;
+            dashInvulnerableUntil = dashUntil; nextDash = Time.time + cooldown;
+            if (!wasDashing && IsDashing) { if (attackCombo) attackCombo.CancelForDash(); Dashed?.Invoke(); }
+            FaceForAttack(facing);
+        }
         public void StopForAttack()
         {
             dashUntil = 0; MoveInput = Vector2.zero; ClearJumpInput();
