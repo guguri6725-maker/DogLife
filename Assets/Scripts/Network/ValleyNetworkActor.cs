@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.IO;
+using System.IO.Compression;
 using Fusion;
 using UnityEngine;
 
@@ -8,7 +10,7 @@ namespace DogLife
 {
     // 입력은 소유자에게만 열고, 피해·소지품 변경은 방장이 확정합니다.
     [DefaultExecutionOrder(-200)]
-    public sealed class ValleyNetworkActor : NetworkBehaviour
+    public sealed partial class ValleyNetworkActor : NetworkBehaviour
     {
         public PlayerMotor motor;
         public ValleyInventory bag;
@@ -37,6 +39,28 @@ namespace DogLife
         [Networked] public int BagRevision { get; set; }
         [Networked] public int BagLength { get; set; }
         [Networked, Capacity(4096)] public NetworkArray<byte> BagBytes => default;
+        // Zero is the unconfigured state. Packed RGB is offset by one so black is a valid choice.
+        [Networked] public int CharacterColor { get; set; }
+        [Networked] public int CharacterKind { get; set; }
+        PlayerSpiritVisual characterVisual;
+        int appliedColor = -1, appliedKind = -1;
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer)]
+        void RPC_SetCharacter(int kind, int rgb)
+        {
+            CharacterKind = Mathf.Clamp(kind, 0, ValleyCharacterCatalog.Shared.characters.Length - 1);
+            CharacterColor = (rgb & 0xffffff) + 1;
+        }
+
+        void RefreshCharacter()
+        {
+            if (!characterVisual || (appliedColor == CharacterColor && appliedKind == CharacterKind)) return;
+            int rgb = CharacterColor == 0 ? 0xAB6630 : CharacterColor - 1;
+            characterVisual.ApplyCharacter(CharacterKind, new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255));
+            appliedColor = CharacterColor;
+            appliedKind = CharacterKind;
+        }
+
         BasicWeaponCombat combat;
         ValleyPotionUse potion;
         Rigidbody body;
@@ -46,16 +70,27 @@ namespace DogLife
         int commandsThisSecond;
         bool died;
         Vector3 receivedPosition;
-        public void ReportImpact(Vector3 point,Vector3 direction,float power,Color tint,int attacker)
-        { if(Object&&Object.IsValid&&HasStateAuthority)RPC_Impact(point,direction,power,tint,attacker); }
+        public void ReportImpact(Vector3 point,Vector3 direction,float power,Color tint,int attacker, float damage, bool emphasized, int group, bool cameraFeedback)
+        { if(Object&&Object.IsValid&&HasStateAuthority)RPC_Impact(point,direction,power,tint,attacker,damage,emphasized,group,cameraFeedback); }
         [Rpc(RpcSources.StateAuthority,RpcTargets.All)]
-        void RPC_Impact(Vector3 point,Vector3 direction,float power,Color tint,int attacker)
-        { if(!HasStateAuthority)ValleyNetworkImpact.Replay(point,direction,power,tint,attacker); }
+        void RPC_Impact(Vector3 point,Vector3 direction,float power,Color tint,int attacker, float damage, bool emphasized, int group, bool cameraFeedback)
+        { ValleyNetworkImpact.Replay(point,direction,power,tint,attacker,Health,damage,emphasized,group,cameraFeedback); }
         public override void Spawned()
         {
             Players.Add(this);
             combat = motor.GetComponent<BasicWeaponCombat>(); potion = motor.GetComponent<ValleyPotionUse>();
             body = motor.GetComponent<Rigidbody>();
+            characterVisual = motor.GetComponent<PlayerSpiritVisual>();
+            corpse = motor.GetComponent<SoloPlayerCorpse>();
+            pickup = bag.GetComponent<ValleyItemPickup>();
+            if (IsLocal)
+            {
+                var profile = ValleyCharacterProfile.Load();
+                int rgb = profile == null ? 0xAB6630 : Convert.ToInt32(profile.hex.TrimStart('#'), 16);
+                int kind = ValleyCharacterCatalog.Shared.IndexOf(profile?.characterId);
+                if (HasStateAuthority) { CharacterKind = kind; CharacterColor = rgb + 1; }
+                else RPC_SetCharacter(kind, rgb);
+            }
             motor.readInput = IsLocal; bag.weapons.readInput = IsLocal;
             body.isKinematic = !IsLocal;
             if (!IsLocal) { motor.movementCamera = null; bag.weapons.aimCamera = null; }
@@ -66,11 +101,12 @@ namespace DogLife
             if (bag.previewModel) bag.previewModel.gameObject.SetActive(IsLocal);
             view.enabled = IsLocal; view.GetComponent<Camera>().enabled = IsLocal;
             hud.enabled = IsLocal;
-            bag.GetComponent<ValleyItemPickup>().enabled = IsLocal;
+            pickup.enabled = IsLocal;
             if (spectatorPanel) spectatorPanel.SetActive(false);
             if (IsLocal)
             {
                 Local = this; bag.BecomeLocalInventory(); bag.economy.BecomeLocalEconomy();
+                pickup.corpseWindow.BindLocalNetworkView(ValleyNetworkScene.Instance.corpseWindowTemplate);
                 Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false;
             }
             var scene = ValleyNetworkScene.Instance;
@@ -106,7 +142,7 @@ namespace DogLife
             {
                 switch (command)
                 {
-                    case Command.Press: if (combat.Ready && !potion.IsHolding) { combat.PressAttack(); RPC_Presentation(command, x); } break;
+                    case Command.Press: if (combat.CanPressAttack && !potion.IsHolding) { combat.PressAttack(); RPC_Presentation(command, x); } break;
                     case Command.Release: combat.ReleaseAttack(); RPC_Presentation(command, x); break;
                     case Command.Cancel: combat.Cancel(); RPC_Presentation(command, x); break;
                     case Command.Weapon: if (Inventory.SelectSlot(x)) { potion.Deselect(); RPC_Presentation(Command.Deselect, 0); } break;
@@ -165,6 +201,7 @@ namespace DogLife
         [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority)]
         void RPC_Correct(Vector3 position)
         {
+            if (Health.Dead) return;
             var spirit=motor.GetComponent<PlayerSpiritVisual>();bool active=spirit&&spirit.enabled;
             if(active)spirit.enabled=false;
             motor.StopForAttack();if(body)body.position=position;motor.transform.position=position;
@@ -181,17 +218,18 @@ namespace DogLife
         void Update()
         {
             if (!Ready) return;
+            RefreshCharacter();
             if (IsLocal && !Health.Dead && Time.unscaledTime >= nextSend)
             {
                 nextSend = Time.unscaledTime + .05f; bag.weapons.RefreshAimDirection();
                 RPC_Movement(motor.transform.position, motor.Facing, bag.weapons.AimPoint, body.linearVelocity,
                     motor.MoveInput, (motor.Grounded ? 1 : 0) | (motor.IsDashing ? 2 : 0) | (motor.Crouching ? 4 : 0));
             }
-            if (!IsLocal)
+            if (!IsLocal && !died)
             {
                 float blend = HasStateAuthority ? 1 : 1 - Mathf.Exp(-Time.unscaledDeltaTime * 22);
                 motor.transform.position = Vector3.Lerp(motor.transform.position, Position, blend);
-                motor.ApplyNetworkPose(Facing, Move, PoseFlags, DashCooldown);
+                motor.ApplyNetworkPose(Facing, Move, Velocity, PoseFlags, DashCooldown);
                 bag.weapons.AimAt(Aim);
             }
             if (HasStateAuthority)
@@ -207,7 +245,7 @@ namespace DogLife
                 {
                     var bytes = new byte[BagLength]; for (int i = 0; i < bytes.Length; i++) bytes[i] = BagBytes[i];
                     Applying = true;
-                    try { bag.ApplyNetworkSnapshot(Encoding.UTF8.GetString(bytes)); appliedRevision = BagRevision; }
+                    try { bag.ApplyNetworkSnapshot(ReadBag(bytes)); appliedRevision = BagRevision; corpse.RefreshNetworkContents(); }
                     finally { Applying = false; }
                 }
             }
@@ -216,19 +254,39 @@ namespace DogLife
                 if (!died)
                 {
                     died = true; combat.Cancel(); potion.Deselect(); motor.readInput = false; bag.weapons.readInput = false;
-                    motor.StopForAttack(); body.isKinematic = true;
-                    motor.GetComponent<CapsuleCollider>().enabled=false;
-                    motor.GetComponent<ShibaParticleAnimation>().BeginDeath();
-                    if (IsLocal) { bag.Close(); if (spectatorPanel) spectatorPanel.SetActive(true); }
+                    motor.StopForAttack(); motor.enabled = false;
+                    if (IsLocal) { bag.Close(); bag.weapons.readInput = false; if (spectatorPanel) spectatorPanel.SetActive(true); }
+                    corpse.BeginNetworkDeath(HasStateAuthority);
                 }
+                if (HasStateAuthority) { Position = body.position; Velocity = Vector3.zero; Move = Vector2.zero; }
+                else { body.position = Position; motor.transform.position = Position; }
                 if (IsLocal) UpdateSpectator();
             }
+            if (HasStateAuthority && searchTarget && !CanInspect(searchTarget)) searchTarget = null;
         }
+        static string ReadBag(byte[] bytes)
+        {
+            if (bytes[0] != 0) return Encoding.UTF8.GetString(bytes);
+            using var stream = new MemoryStream(bytes, 1, bytes.Length - 1);
+            using var packed = new DeflateStream(stream, CompressionMode.Decompress);
+            using var reader = new StreamReader(packed, Encoding.UTF8);
+            return reader.ReadToEnd();
+        }
+
         void PublishBag()
         {
             string json = bag.CaptureNetworkSnapshot(); if (json == lastBag) return;
             var bytes = Encoding.UTF8.GetBytes(json);
-            if (bytes.Length > 4096) { Debug.LogError("Network inventory capacity exceeded"); return; }
+            if (bytes.Length > BagBytes.Length)
+            {
+                // Full looted bags repeat each item ID in the equipment and placement tables.
+                using var stream = new MemoryStream();
+                stream.WriteByte(0);
+                using (var packed = new DeflateStream(stream, System.IO.Compression.CompressionLevel.Fastest, true))
+                    packed.Write(bytes, 0, bytes.Length);
+                bytes = stream.ToArray();
+                if (bytes.Length > BagBytes.Length) { Debug.LogError("Network inventory capacity exceeded"); return; }
+            }
             for (int i = 0; i < bytes.Length; i++) BagBytes.Set(i, bytes[i]);
             BagLength = bytes.Length; BagRevision++; lastBag = json;
         }

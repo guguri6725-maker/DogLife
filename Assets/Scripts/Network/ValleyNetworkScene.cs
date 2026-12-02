@@ -10,6 +10,7 @@ namespace DogLife
         public static ValleyNetworkScene Instance { get; private set; }
         public NetworkObject playerPrefab;
         public GameObject offlineRig;
+        public ValleyCorpseWindow corpseWindowTemplate;
         public GameObject[] practiceDummies;
         public ForestGuardianEncounter boss;
         public Transform spawnPoint;
@@ -36,7 +37,12 @@ namespace DogLife
         }
         public void RemovePlayer(NetworkRunner runner, PlayerRef player)
         {
-            if (runner.IsServer && spawned.TryGetValue(player, out var obj)) { spawned.Remove(player); if (obj) runner.Despawn(obj); }
+            if (!runner.IsServer || !spawned.TryGetValue(player, out var obj)) return;
+            spawned.Remove(player);
+            if (!obj) return;
+            var actor = obj.GetComponent<ValleyNetworkActor>();
+            if (actor && actor.Health.Dead) obj.RemoveInputAuthority();
+            else runner.Despawn(obj);
         }
         void OnDestroy() { if (Instance == this) Instance = null; }
     }

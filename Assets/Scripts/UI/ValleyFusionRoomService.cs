@@ -25,6 +25,7 @@ namespace DogLife
         public NetworkRunner Runner => runner;
         public const string LobbyScene = "Assets/Scenes/SpringValley/ValleyLobby.unity";
         public const string MatchScene = "Assets/Scenes/SpringValley/SpringValley.unity";
+        internal static bool IsValleyScene(string path) => path == LobbyScene || path == MatchScene;
         void Awake() { Instance=this; DontDestroyOnLoad(gameObject); }
         public void StartMatch()
         {

@@ -49,11 +49,12 @@ namespace DogLife
         float strikeTime = float.NegativeInfinity;
         float strikeDistance, windup, deathFade;
         bool boundsExpanded;
-        float shibaSideYaw;
         int groundLayers;
 
         void Awake()
         {
+            particleProperties = new MaterialPropertyBlock();
+            ValleyCharacterProfile.ApplySaved(particleBody, particleProperties);
             restingBounds = particleBody.localBounds;
             motor = GetComponent<PlayerMotor>();
             body = GetComponent<Rigidbody>();
@@ -70,13 +71,11 @@ namespace DogLife
 
         void OnEnable()
         {
-            particleProperties = new MaterialPropertyBlock();
             lastPosition = transform.position;
             trailAnchor = lastPosition;
             windup = 0;
             strikeTime = float.NegativeInfinity;
             smoothVelocity = Vector3.zero;
-            shibaSideYaw = 0;
             deathFade = 0;
             combat.StrikePerformed += OnStrike;
             if (feedback) feedback.OutgoingContact += OnContact;
@@ -85,6 +84,12 @@ namespace DogLife
             particleBody.enabled = true;
             airborne = 0;
             motor.Dashed += OnDash;
+        }
+
+        internal void ApplyCharacter(int kind, Color color)
+        {
+            particleProperties ??= new MaterialPropertyBlock();
+            ValleyCharacterCatalog.Shared.Apply(particleBody, kind, color, particleProperties);
         }
 
         void OnDisable()
@@ -357,7 +362,7 @@ namespace DogLife
                 strikeTime = float.NegativeInfinity;
             }
             lastPosition = transform.position;
-            var flatVelocity = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
+            var flatVelocity = Vector3.ProjectOnPlane(motor.LocomotionVelocity, Vector3.up);
             smoothVelocity = Vector3.Lerp(smoothVelocity, flatVelocity, 1f - Mathf.Exp(-Time.deltaTime * 16f));
             float speed = Mathf.Clamp01(smoothVelocity.magnitude / Mathf.Max(.1f, motor.moveSpeed));
             bool interrupted = motor.IsDashing || motor.IsKnockedBack || health && health.Dead;
@@ -384,17 +389,7 @@ namespace DogLife
             var facing = Vector3.ProjectOnPlane(motor.Facing, Vector3.up);
             if (facing.sqrMagnitude > .001f)
             {
-                // 옆걸음에서는 몸만 조금 틀어 줍니다. 공격 판정과 조준 방향은 그대로 유지합니다.
-                float sideYaw = 0;
-                if (shibaAnimation && motor.Grounded && !interrupted && !combat.IsAttacking && !combat.IsCharging)
-                {
-                    var relative = Quaternion.Inverse(Quaternion.LookRotation(facing)) * smoothVelocity;
-                    sideYaw = 18f * Mathf.Clamp(relative.x / Mathf.Max(.1f, motor.moveSpeed), -1, 1);
-                }
-                shibaSideYaw = Mathf.Lerp(shibaSideYaw, sideYaw, 1f - Mathf.Exp(-10f * Time.deltaTime));
-                var targetRotation = Quaternion.LookRotation(facing);
-                if (shibaAnimation) targetRotation *= Quaternion.Euler(0, shibaSideYaw, 0);
-                motion.rotation = Quaternion.Slerp(motion.rotation, targetRotation,
+                motion.rotation = Quaternion.Slerp(motion.rotation, Quaternion.LookRotation(facing),
                     1f - Mathf.Exp(-14f * Time.deltaTime));
             }
             // Let the crest follow the body's displacement after a turn, stop or strike.

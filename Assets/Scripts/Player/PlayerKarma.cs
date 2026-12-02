@@ -28,8 +28,8 @@ namespace DogLife
         public void Add(float amount) { SetValue(value + amount); }
         public void RecordDefeat(CombatHealth target, InventoryWeapon weapon)
         {
-            // 반복 회복되는 연습 상대는 처치 카르마를 지급하지 않습니다.
-            if (!target || !target.Dead || target.player || target.practiceTarget || !weapon) return;
+            if (!target || !target.Dead || target.player || !weapon) return;
+            if (target.practiceTarget && ValleyFusionRoomService.IsValleyScene(target.gameObject.scene.path)) return;
             var enemy = target.GetComponent<StageEnemy>();
             bool boss = (enemy && enemy.boss) || target.GetComponent<FrozenKnightBoss>();
             Add(boss ? weapon.bossKillKarma : weapon.normalKillKarma);

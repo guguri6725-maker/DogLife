@@ -28,11 +28,11 @@ namespace DogLife
         ParticleSystem[] particles;
         CombatHealth health;
         MaterialPropertyBlock block;
-        public void ReportImpact(Vector3 point,Vector3 direction,float power,Color tint,int attacker)
-        { if(Object&&Object.IsValid&&HasStateAuthority)RPC_Impact(point,direction,power,tint,attacker); }
+        public void ReportImpact(Vector3 point,Vector3 direction,float power,Color tint,int attacker, float damage, bool emphasized, int group, bool cameraFeedback)
+        { if(Object&&Object.IsValid&&HasStateAuthority)RPC_Impact(point,direction,power,tint,attacker,damage,emphasized,group,cameraFeedback); }
         [Rpc(RpcSources.StateAuthority,RpcTargets.All)]
-        void RPC_Impact(Vector3 point,Vector3 direction,float power,Color tint,int attacker)
-        { if(!HasStateAuthority)ValleyNetworkImpact.Replay(point,direction,power,tint,attacker); }
+        void RPC_Impact(Vector3 point,Vector3 direction,float power,Color tint,int attacker, float damage, bool emphasized, int group, bool cameraFeedback)
+        { ValleyNetworkImpact.Replay(point,direction,power,tint,attacker,health,damage,emphasized,group,cameraFeedback); }
         public override void Spawned()
         {
             parts = GetComponentsInChildren<Transform>(true); renderers = GetComponentsInChildren<Renderer>(true);

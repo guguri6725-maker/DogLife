@@ -8,12 +8,11 @@ namespace DogLife
         public Animator animator;
         public float blendDamping = .1f;
         PlayerMotor motor;
-        Rigidbody body;
         static readonly int X = Animator.StringToHash("MoveX");
         static readonly int Y = Animator.StringToHash("MoveY");
         void Awake()
         {
-            motor = GetComponent<PlayerMotor>(); body = GetComponent<Rigidbody>();
+            motor = GetComponent<PlayerMotor>();
             if (!animator) animator = GetComponentInChildren<Animator>();
             if (animator) animator.applyRootMotion = false;
         }
@@ -26,7 +25,14 @@ namespace DogLife
         void Update()
         {
             if (!animator || !animator.isActiveAndEnabled) return;
-            var velocity = motor.enabled ? Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up) : Vector3.zero;
+            var velocity = motor.enabled ? Vector3.ProjectOnPlane(motor.LocomotionVelocity, Vector3.up) : Vector3.zero;
+            if (motor.UsesValleyControls)
+            {
+                float speed = new Vector2(velocity.x, velocity.z).magnitude;
+                animator.SetFloat(X, 0);
+                animator.SetFloat(Y, speed < .1f ? 0 : Mathf.Clamp01(speed / Mathf.Max(.1f, motor.moveSpeed)), blendDamping, Time.deltaTime);
+                return;
+            }
             var heading = Vector3.ProjectOnPlane(motor.Facing, Vector3.up);
             if (heading.sqrMagnitude < .001f) heading = Vector3.forward;
             var local = Quaternion.Inverse(Quaternion.LookRotation(heading)) * velocity;

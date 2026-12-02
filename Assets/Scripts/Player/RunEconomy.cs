@@ -41,7 +41,12 @@ namespace DogLife
             // 지속 회복 물약은 풀피·회복 중에도 사용하고, 기존 즉시 회복 방식만 제한을 유지합니다.
             if(recoveryDuration<=0)
             {
-                if(HealingPotionCooldownRemaining>0||HealingPotionEffectRemaining>0){message="회복 물약 효과가 진행 중입니다.";return false;}
+                if (HealingPotionCooldownRemaining > 0 || HealingPotionEffectRemaining > 0)
+                {
+                    message = ValleyFusionRoomService.IsValleyScene(gameObject.scene.path)
+                        ? "회복 물약 효과가 진행 중입니다." : "물약 재사용까지 " + Mathf.CeilToInt(HealingPotionCooldownRemaining) + "초";
+                    return false;
+                }
                 if(hp.Current>=hp.maxHealth){message="체력이 가득 찼습니다.";return false;}
             }
             return true;
@@ -92,12 +97,13 @@ namespace DogLife
         void Awake()
         {
             if(ValleyNetworkRules.Local(this))Instance=this;
+            if (ValleyNetworkRules.Active || ValleyFusionRoomService.IsValleyScene(gameObject.scene.path)) return;
             // F5 재시작이나 타이틀에서 새로 입장하면 상품과 합성 사용 기록도 초기화합니다.
             if(carried==null||gameObject.scene.path!=destination)EconomyStation.ResetForNewRun();
         }
         void Start()
         {
-            if(ValleyNetworkRules.Active)return;
+            if (ValleyNetworkRules.Active || ValleyFusionRoomService.IsValleyScene(gameObject.scene.path)) return;
             if(SeasonRunSave.Apply(this)){ClearCarry();SeasonRunSave.RecordEntry(this);return;}
             if(carried!=null&&gameObject.scene.path==destination)
             {

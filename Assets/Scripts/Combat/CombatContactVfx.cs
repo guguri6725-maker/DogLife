@@ -10,7 +10,7 @@ namespace DogLife
         static readonly List<SynthesizedComboVfx> active=new List<SynthesizedComboVfx>();
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Warmup(){active.Clear();prefab=Resources.Load<SynthesizedComboVfx>("SharedWeaponContact");}
-        public static void Spawn(Vector3 point,Vector3 direction,Color color,float power,float scale=1)
+        public static void Spawn(Vector3 point,Vector3 direction,Color color,float power,float scale=1,bool valley=false)
         {
             // 호출부의 소재 색상은 받되, 공통 피격 색상은 프리팹의 연출에서 통일합니다.
             active.RemoveAll(fx=>!fx);
@@ -18,7 +18,7 @@ namespace DogLife
             if(!prefab)prefab=Resources.Load<SynthesizedComboVfx>("SharedWeaponContact");
             if(!prefab)return;
             var fx=Object.Instantiate(prefab);
-            fx.InitializeContact(point,direction,power,scale);
+            fx.InitializeContact(point,direction,power,scale,valley);
             active.Add(fx);
         }
     }

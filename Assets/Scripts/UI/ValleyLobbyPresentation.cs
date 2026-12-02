@@ -8,7 +8,18 @@ namespace DogLife
     {
         public MeshRenderer spiritRenderer;
         public ShibaParticleAnimation spiritAnimation;
+        [SerializeField] ValleyCharacterCreator creatorPrefab;
+        [SerializeField] UnityEngine.UI.Button characterButton;
+        [SerializeField] UnityEngine.UI.Text nickname;
+        [SerializeField] Camera lobbyCamera;
         MaterialPropertyBlock properties;
+
+        void Start()
+        {
+            if (!creatorPrefab || !characterButton) return;
+            var creator = Instantiate(creatorPrefab, characterButton.GetComponentInParent<Canvas>().transform, false);
+            creator.Bind(characterButton, nickname, spiritRenderer, lobbyCamera);
+        }
 
         void Awake() { properties = new MaterialPropertyBlock(); }
 

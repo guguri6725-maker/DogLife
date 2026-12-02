@@ -20,7 +20,10 @@ namespace DogLife
         public Transform visualRoot, movementCamera;
         public float visualYawOffset = -90;
         public bool readInput = true;
-        [System.NonSerialized] public bool directionalLocomotion;
+        [SerializeField] bool useValleyControls;
+        internal bool UsesValleyControls => useValleyControls;
+        Vector3 replicatedVelocity;
+        internal Vector3 LocomotionVelocity => body.isKinematic ? replicatedVelocity : body.linearVelocity;
         public Vector2 MoveInput { get; set; }
         public bool Grounded { get; private set; }
         public Vector3 GroundNormal { get; private set; } = Vector3.up;
@@ -49,7 +52,7 @@ namespace DogLife
         [Header("경사와 낮은 턱")]
         [Range(10, 79), Tooltip("이 각도보다 가파른 면은 벽처럼 취급합니다.")] public float maximumSlopeAngle = 75;
         [Range(0, .5f), Tooltip("점프 없이 밟고 올라갈 수 있는 턱 높이")] public float maximumStepHeight = .3f;
-        float GroundNormalY => Mathf.Cos(maximumSlopeAngle * Mathf.Deg2Rad);
+        float GroundNormalY => useValleyControls ? Mathf.Cos(maximumSlopeAngle * Mathf.Deg2Rad) : .55f;
         readonly System.Collections.Generic.List<Vector3> wallNormals = new System.Collections.Generic.List<Vector3>();
         float dashUntil, nextDash, standingHeight;
         float dashInvulnerableUntil;
@@ -86,6 +89,7 @@ namespace DogLife
             if (visualRoot) { visualScale = visualRoot.localScale; visualPosition = visualRoot.localPosition; }
         }
         void Update() {
+            if (!useValleyControls) { ReadCampaignInput(); return; }
             if (!ValleyNetworkRules.Local(this) || GetComponent<CombatHealth>().Dead) return;
             if (!waterMovement) waterMovement = GetComponent<PlayerWaterMovement>();
             if (SkillWindow.BlocksMovementInput) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
@@ -108,6 +112,7 @@ namespace DogLife
         }
         public void RequestJump()
         {
+            if (!useValleyControls) { RequestCampaignJump(); return; }
             var health = GetComponent<CombatHealth>();
             if (!isActiveAndEnabled || !body || body.isKinematic || SkillWindow.BlocksMovementInput ||
                 (health && health.Dead) || !Grounded || IsDashing || IsKnockedBack || IsMantling ||
@@ -120,10 +125,10 @@ namespace DogLife
             body.linearVelocity = velocity;
             Grounded = false;
         }
-        public void ReleaseJump() { if(waterMovement)waterMovement.AscendHeld=false; }
+        public void ReleaseJump() { jumpHeld=false; if(waterMovement)waterMovement.AscendHeld=false; }
         public bool RequestDash() {
             var health=GetComponent<CombatHealth>();
-            if (!isActiveAndEnabled || SkillWindow.BlocksMovementInput || (health&&health.Dead) || IsKnockedBack || IsMantling) return false;
+            if (!isActiveAndEnabled || (useValleyControls ? SkillWindow.BlocksMovementInput : SkillWindow.BlocksGameplayInput) || (health&&health.Dead) || IsKnockedBack || IsMantling) return false;
             // 대시는 현재 자세를 유지합니다. 앉기 키를 떼기 전까지 낮은 몸통과 자세로 이동합니다.
             if (Time.time < nextDash) return false;
             // 대시가 실제 발동할 때 타격 슬로만 해제합니다. 재발동 시각은 유지합니다.
@@ -230,13 +235,15 @@ namespace DogLife
             return false;
         }
         void FixedUpdate() {
+            if (!useValleyControls) { StepCampaignMovement(); return; }
             if (!ValleyNetworkRules.Local(this) || body.isKinematic) return;
             // 캡슐 하단에서 지면을 검사하고 수직 벽은 바닥에서 제외합니다.
             var b = capsule.bounds;
             var origin = new Vector3(b.center.x, b.min.y + capsule.radius + .08f, b.center.z);
             Grounded = CheckGround(origin);
             if(UpdateMantle())return;
-            var horizontal = IsDashing ? dashDirection * dashSpeed : MoveDirection * moveSpeed * (IsSprinting ? 1 : walkSpeedMultiplier) * (Crouching ? .5f : 1);
+            var travelDirection = IsDashing ? dashDirection : MoveDirection;
+            var horizontal = travelDirection * (IsDashing ? dashSpeed : moveSpeed * (IsSprinting ? 1 : walkSpeedMultiplier) * (Crouching ? .5f : 1));
             if(!IsDashing){horizontal*=MovementSlowMultiplier;if(TryGetComponent<RelicCombatEffects>(out var relicEffects))horizontal*=relicEffects.MovementMultiplier;}
             if (TryGetComponent<BubbleDebuff>(out var bubbleDebuff))
                 horizontal *= IsDashing ? bubbleDebuff.RollMultiplier : bubbleDebuff.MoveMultiplier;
@@ -254,15 +261,15 @@ namespace DogLife
             if (stepLift > 0) velocity.y = stepLift;
             if(waterMovement && waterMovement.Submerged) velocity=waterMovement.ResolveVelocity(velocity);
             body.linearVelocity = velocity;
-            // 방향별 걷기는 조준 방향을 유지해야 옆걸음과 뒷걸음이 선택됩니다.
-            if (horizontal.sqrMagnitude > .01f && !directionalLocomotion) Face(horizontal);
+            if (!IsKnockedBack && !(attackCombo && attackCombo.IsAttacking)) Face(travelDirection);
             if (body.position.y < -12) Respawn();
         }
         public void Respawn() { CancelMeleeApproach();if(waterMovement)waterMovement.Leave(); dashInvulnerableUntil=0;movementSlowUntil=0;knockbackUntil=0;wallNormals.Clear(); ClearJumpInput(); body.position = spawn; body.linearVelocity = Vector3.zero; }
         public void SetRespawnPoint(Vector3 point) { spawn = point; }
         // 원격 몸체의 걷기·대시 연출만 갱신하고 물리는 소유자에서 실행합니다.
-        public void ApplyNetworkPose(Vector3 facing, Vector2 move, int flags, float cooldown)
+        public void ApplyNetworkPose(Vector3 facing, Vector2 move, Vector3 velocity, int flags, float cooldown)
         {
+            replicatedVelocity = velocity;
             MoveInput = move; Grounded = (flags & 1) != 0; SetCrouching((flags & 4) != 0);
             bool wasDashing = IsDashing; dashDirection = facing; dashUntil = (flags & 2) != 0 ? Time.time + .1f : 0;
             dashInvulnerableUntil = dashUntil; nextDash = Time.time + cooldown;
@@ -274,7 +281,10 @@ namespace DogLife
             dashUntil = 0; MoveInput = Vector2.zero; ClearJumpInput();
             if (body && !body.isKinematic) body.linearVelocity = new Vector3(0, body.linearVelocity.y, 0);
         }
-        void ClearJumpInput() { SprintHeld = false; stepExpires = 0; CancelMantle(); ReleaseJump(); }
+        void ClearJumpInput() {
+            if (!useValleyControls) { jumpHeld = jumping = jumpReleased = false; jumpBuffer = 0; lastGrounded = -10; return; }
+            SprintHeld = false; stepExpires = 0; CancelMantle(); ReleaseJump();
+        }
         void OnDisable() { CancelMeleeApproach();dashInvulnerableUntil=0;movementSlowUntil=0;knockbackUntil=0;wallNormals.Clear(); MoveInput = Vector2.zero; ClearJumpInput(); }
     }
 }

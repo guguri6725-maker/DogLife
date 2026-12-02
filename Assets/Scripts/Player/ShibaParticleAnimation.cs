@@ -13,7 +13,7 @@ namespace DogLife
         static readonly int Frames = Shader.PropertyToID("_AnimFrames");
         static readonly int Previous = Shader.PropertyToID("_AnimPrevious");
         static readonly int Blend = Shader.PropertyToID("_AnimBlend");
-        enum Motion { Rest, Walk, BackWalk, Run, Crouch, Stretch, Death }
+        enum Motion { Rest, Walk, Run, Crouch, Stretch, Death }
         Motion current;
         float elapsed, transition, stillTime, nextStretch, deathTime;
         bool dying;
@@ -64,11 +64,11 @@ namespace DogLife
                 transition=Mathf.Min(1,transition+Time.deltaTime/transitionDuration);
                 Write(properties);return;
             }
+            float speed = new Vector2(localVelocity.x, localVelocity.z).magnitude;
             float dt=dying ? Time.unscaledDeltaTime : Time.deltaTime;
             if(dying) deathTime+=dt;
             else
             {
-                float speed=new Vector2(localVelocity.x,localVelocity.z).magnitude;
                 bool moving=speed>.12f;
                 bool available=grounded&&!dashing&&!attacking&&!crouching&&!moving;
                 if(!available)ScheduleStretch();
@@ -78,11 +78,8 @@ namespace DogLife
                 if(crouching&&!moving)next=Motion.Crouch;
                 else if(moving)
                 {
-                    // 옆걸음 경계에서 전진/후진 또는 걷기/달리기가 매 프레임 교대하지 않도록 여유를 둡니다.
-                    float backwardThreshold=current==Motion.BackWalk ? -.2f : -.45f;
                     float runningThreshold=runThreshold+(current==Motion.Run ? -.2f : .2f);
-                    next=localVelocity.z < speed*backwardThreshold ? Motion.BackWalk
-                        : !crouching&&speed>runningThreshold ? Motion.Run : Motion.Walk;
+                    next = !crouching && speed > runningThreshold ? Motion.Run : Motion.Walk;
                 }
                 else if(available && (current==Motion.Stretch || stillTime>=nextStretch))next=Motion.Stretch;
                 if(current==Motion.Stretch && elapsed>=4.3f){next=Motion.Rest;ScheduleStretch();}
@@ -91,16 +88,13 @@ namespace DogLife
                 if(!grounded||dashing){Write(properties);return;}
             }
             float rate=1;
-            float planar=new Vector2(localVelocity.x,localVelocity.z).magnitude;
-            if(current==Motion.Walk)rate=Mathf.Clamp(planar/2f,.55f,1.6f);
-            if(current==Motion.BackWalk)rate=Mathf.Clamp(planar/2f,.55f,1.7f);
-            if(current==Motion.Run)rate=Mathf.Clamp(planar/4f,.65f,1.6f);
+            if(current==Motion.Walk)rate=Mathf.Clamp(speed/2f,.55f,1.6f);
+            if(current==Motion.Run)rate=Mathf.Clamp(speed/4f,.65f,1.6f);
             elapsed+=dt*rate;
             transition=Mathf.Min(1,transition+dt/transitionDuration);
             switch(current)
             {
                 case Motion.Walk: currentFrame=Sample(0,81,elapsed,true);break;
-                case Motion.BackWalk: currentFrame=Sample(81,98,elapsed,true);break;
                 case Motion.Run: currentFrame=Sample(179,23,elapsed,true);break;
                 case Motion.Crouch: currentFrame=Sample(202,87,elapsed,true);break;
                 case Motion.Stretch: currentFrame=Sample(289,130,elapsed,false);break;

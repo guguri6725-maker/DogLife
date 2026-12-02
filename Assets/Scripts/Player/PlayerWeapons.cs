@@ -190,7 +190,7 @@ namespace DogLife
             }
             if (direction.sqrMagnitude < .001f) return;
             AimDirection = direction.normalized;
-            if (motor) motor.Face(AimDirection);
+            if (motor && !motor.UsesValleyControls) motor.Face(AimDirection);
         }
         public float ThrustHeight(Vector3 origin,Vector3 forward,float reach)
         {

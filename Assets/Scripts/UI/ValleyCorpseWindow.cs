@@ -20,6 +20,32 @@ namespace DogLife
         public static bool IsOpen => Instance && Instance.opened;
         public static bool BlocksInput => IsOpen || consumedFrame == Time.frameCount;
         static int consumedFrame = -1;
+        // Only the local network player needs the inspection grid. Copy the scene's authored
+        // view so the solo and multiplayer buttons, layout and item slots stay identical.
+        public void BindLocalNetworkView(ValleyCorpseWindow source)
+        {
+            windowRoot = Instantiate(source.windowRoot, localInventory.windowRoot.transform, false);
+            windowRoot.SetActive(false);
+            var originals = source.windowRoot.GetComponentsInChildren<ValleyInventoryItem>(true);
+            var copies = windowRoot.GetComponentsInChildren<ValleyInventoryItem>(true);
+            cards = System.Array.ConvertAll(source.cards, card => copies[System.Array.IndexOf(originals, card)]);
+            equipmentSlots = System.Array.ConvertAll(source.equipmentSlots, card => copies[System.Array.IndexOf(originals, card)]);
+            foreach (var card in copies) { card.window = localInventory; card.corpseWindow = this; }
+            var labels = source.windowRoot.GetComponentsInChildren<Text>(true);
+            var newLabels = windowRoot.GetComponentsInChildren<Text>(true);
+            heading = source.heading ? newLabels[System.Array.IndexOf(labels, source.heading)] : null;
+            emptyLabel = source.emptyLabel ? newLabels[System.Array.IndexOf(labels, source.emptyLabel)] : null;
+            itemAtlas = source.itemAtlas; cellSize = source.cellSize;
+            foreach (var button in windowRoot.GetComponentsInChildren<Button>(true))
+                for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
+                    if (button.onClick.GetPersistentTarget(i) == source && button.onClick.GetPersistentMethodName(i) == nameof(Close))
+                    {
+                        button.onClick.SetPersistentListenerState(i, UnityEngine.Events.UnityEventCallState.Off);
+                        button.onClick.AddListener(Close);
+                    }
+            Instance = this;
+        }
+        int displayedRevision;
         bool opened;
         SoloPlayerCorpse target;
         SoloPlayerCorpse.BagEntry draggedEntry;
@@ -38,10 +64,15 @@ namespace DogLife
                 || !interaction || !interaction.CanReachCorpse(target)
                 || GameSettingsWindow.IsOpen || StoryBook.BlocksInput || BossCinematicUI.Hidden || SeasonLoadingScreen.IsLoading
                 || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Tab)) Close();
+            else if (displayedRevision != target.ContentsRevision)
+            {
+                draggedEntry = null; localInventory.EndDrag(); localInventory.HideTooltip();
+                RefreshContents();
+            }
         }
         public bool Open(SoloPlayerCorpse corpse)
         {
-            if (ValleyNetworkRules.Active || !corpse || !corpse.Available || !interaction
+            if (!corpse || !corpse.Available || !interaction
                 || !localInventory || localInventory.health.Dead || !interaction.CanReachCorpse(corpse)) return false;
             if (opened) Close();
             target = corpse;
@@ -57,6 +88,7 @@ namespace DogLife
         {
             var corpse = target;
             if (!corpse) return;
+            displayedRevision = corpse.ContentsRevision;
             var entries = corpse.Contents;
             bool anyBagItem = false;
             for (int i = 0; i < cards.Length; i++)
@@ -118,6 +150,7 @@ namespace DogLife
         public void Close()
         {
             if (!opened) return;
+            if (ValleyNetworkRules.Active) ValleyNetworkActor.Local?.EndCorpseSearch();
             opened = false; target = null; consumedFrame = Time.frameCount;
             draggedEntry = null;
             if (windowRoot) windowRoot.SetActive(false);

@@ -51,7 +51,6 @@ namespace DogLife
         readonly Collider[] contacts = new Collider[64];
         readonly Vector3[][] scrapePoints = { new Vector3[48], new Vector3[48] };
         readonly int[] scrapeCounts = new int[2];
-        MaterialPropertyBlock warningBlock;
         Vector3 origin, heading, previousRoot;
         float elapsed, nextCharge, distance, travelled, animatorSpeed, rootGroundOffset, brakeStart, brakeTravel, nextScrape;
         bool locked, contactedPlayer, plannedWall;
@@ -63,7 +62,6 @@ namespace DogLife
         {
             health = GetComponent<CombatHealth>();
             hitResponse = GetComponent<ForestGuardianHitResponse>();
-            warningBlock = new MaterialPropertyBlock();
             HideVisuals();
         }
         void Start()
@@ -258,7 +256,6 @@ namespace DogLife
             body.rotation = Quaternion.AngleAxis(7 * weight * (1 - stand) - 8 * recoil, transform.right)
                 * Quaternion.AngleAxis(roll, heading) * body.rotation;
             for (int i = 0; i < 4; i++) SolveLimb(i, FootGoal(i, weight, stand));
-            DrawWarning();
             if (pendingContact >= 0)
             { if (footfall) footfall.Land(pendingContact, false); pendingContact = -1; }
             if (State == Phase.Braking && Time.time >= nextScrape)
@@ -407,23 +404,6 @@ namespace DogLife
                 nearest = h.distance; result = h.point;
             }
             return nearest < float.PositiveInfinity;
-        }
-        void DrawWarning()
-        {
-            if (!warning) return;
-            warning.enabled = State == Phase.Preparing;
-            if (!warning.enabled) return;
-            warning.widthMultiplier = laneWidth;
-            warning.positionCount = 25;
-            for (int i = 0; i < 25; i++)
-            {
-                var p = origin + heading * Mathf.Lerp(-3.3f, distance + 6.1f, i / 24f);
-                Vector3 ground;
-                if (Ground(p, out ground)) p.y = ground.y;
-                warning.SetPosition(i, p + Vector3.up * .12f);
-            }
-            warningBlock.SetFloat("_Progress", Mathf.Clamp01(elapsed / preparationSeconds));
-            warning.SetPropertyBlock(warningBlock);
         }
         void AddScrape(int index, Vector3 point)
         {

@@ -41,12 +41,16 @@ namespace DogLife
             }
             if(!motor.IsKnockedBack)
             {
-                bool ascend=AscendHeld&&motor.readInput&&!SkillWindow.BlocksMovementInput&&!motor.AttackMovementLocked;
+                bool ascend=AscendHeld&&motor.readInput&&!(motor.UsesValleyControls ? SkillWindow.BlocksMovementInput : SkillWindow.BlocksGameplayInput)&&!motor.AttackMovementLocked;
                 if(ascend)releasedAt=Time.time;
                 float target=ascend?ascentSpeed:Time.time-releasedAt>sinkDelay?-sinkSpeed:0;
                 if(LiftWithSurface){float depth=Mathf.Lerp(.8f,cinematicDepth,Mathf.InverseLerp(bounds.min.y+1,bounds.min.y+6,Surface));target=Mathf.Clamp((Surface-depth-body.position.y)*2,0,ascentSpeed);releasedAt=Time.time;}
                 // 수중에서는 바라보는 위/아래 방향으로 전진해 수심을 조절합니다.
-                if(!ascend&&motor.movementCamera&&motor.MoveInput.y>0)target+=motor.movementCamera.forward.y*motor.MoveInput.y*lookDownSpeed;
+                if(!ascend&&motor.movementCamera&&motor.MoveInput.y>0)
+                {
+                    float pitch = motor.movementCamera.forward.y;
+                    target += (motor.UsesValleyControls ? pitch : Mathf.Min(0, pitch)) * motor.MoveInput.y * lookDownSpeed;
+                }
                 target+=externalCurrent.y;
                 velocity.y=Mathf.MoveTowards(body.linearVelocity.y,target,(ascend?verticalAcceleration:verticalDeceleration)*dt);
             }

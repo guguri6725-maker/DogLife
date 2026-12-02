@@ -42,6 +42,10 @@ namespace DogLife
         // 명중할 때만 수평선을 유지한 미세 반동을 한 번 주고 부드럽게 복귀합니다.
         [Header("무기 타격 카메라")]
         [Range(0,2)] public float weaponFeedbackStrength = 1;
+        [SerializeField, Min(0)] float weaponKickPerPower = .06f;
+        [SerializeField] Vector2 weaponKickRange = new Vector2(.045f, .09f);
+        [SerializeField, Min(0)] float weaponKickInterval = .32f, weaponKickTime = .20f;
+        [SerializeField] bool weaponKickNearWalls;
         float weaponKick;
         float weaponKickStarted, weaponKickDuration, nextWeaponContact;
         [Header("활 차징 줌")]
@@ -56,9 +60,9 @@ namespace DogLife
         {
             if(!isActiveAndEnabled||!readInput||!target||!owner||!(target==owner||target.IsChildOf(owner))||Time.time<nextWeaponContact)return;
             // 연타·광역 명중은 묶어서 처리하고 좌우 회전과 롤, 진동을 사용하지 않습니다.
-            nextWeaponContact=Time.time+.32f;
-            weaponKick=Mathf.Clamp(power*.06f,.045f,.09f);
-            weaponKickStarted=Time.time;weaponKickDuration=.20f;
+            nextWeaponContact=Time.time+weaponKickInterval;
+            weaponKick=Mathf.Clamp(power*weaponKickPerPower,weaponKickRange.x,weaponKickRange.y);
+            weaponKickStarted=Time.time;weaponKickDuration=weaponKickTime;
         }
         float WeaponKickAt(float time)
         {
@@ -306,9 +310,14 @@ namespace DogLife
                 if(catchProgress>=1)spiritCatchingUp=false;
             }
             else spiritCatchingUp=false;
-            // 명중 시에만 렌즈를 아주 조금 앞으로 당깁니다. 각도/FOV는 고정하고 벽 근처에서는 생략합니다.
-            if(!spiritFollowing&&readInput&&blend>=1&&armLength>=distance-.1f)
-                position=ClipSegment(position,position-back*WeaponKickAt(Time.time),radius);
+            // 벽이나 활 차징 때문에 이미 가까우면 남은 거리만큼만 당깁니다.
+            if (!spiritFollowing && readInput && blend >= 1 && (weaponKickNearWalls || armLength >= distance - .1f))
+            {
+                float available = Mathf.Max(0, Vector3.Dot(position - pivot, back) - .75f);
+                float kick = WeaponKickAt(Time.time);
+                if (weaponKickNearWalls) kick = Mathf.Min(kick, available);
+                if (kick > 0) position = ClipSegment(position, position - back * kick, radius);
+            }
             // 이동과 시점 회전은 즉시 반영하고, 충돌로 줄어든 거리의 복귀만 위에서 보간합니다.
             transform.SetPositionAndRotation(position,Quaternion.Slerp(cinematicRotation,rotation,blend));
             if(!spiritFollowing&&Time.time<impactEnds)

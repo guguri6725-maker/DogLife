@@ -22,7 +22,7 @@ namespace DogLife
         bool MayApproach(Vector3 direction)
         {
             return meleeApproachEnabled&&body&&!body.isKinematic&&capsule&&Grounded&&!IsDashing&&!IsKnockedBack&&
-                body.linearVelocity.y<=.5f&&!(waterMovement&&waterMovement.Submerged)&&
+                (UsesValleyControls||jumpBuffer<=Time.time)&&body.linearVelocity.y<=.5f&&!(waterMovement&&waterMovement.Submerged)&&
                 !SkillWindow.BlocksGameplayInput&&Vector3.Dot(MoveDirection,direction)>=-.05f&&
                 (!readInput||Cursor.lockState==CursorLockMode.Locked);
         }

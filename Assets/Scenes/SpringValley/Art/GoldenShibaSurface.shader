@@ -2,6 +2,7 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
 {
     Properties
     {
+        _CoatTint ("Coat tint", Vector) = (.67,.40,.19,1)
         _Ember ("Shadow amber", Color) = (.43,.235,.16,1)
         _Amber ("Honey", Color) = (1,.655,.41,1)
         _Light ("Gold glints", Color) = (1,.875,.665,1)

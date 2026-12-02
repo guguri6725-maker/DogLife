@@ -28,6 +28,7 @@ namespace DogLife
         public bool Applying { get; private set; }
         GraphicsPreferences draft, previous;
         AudioSettingsPanel audioSettings;
+        Button returnButton;
         float previousTimeScale, elapsed, deadline;
         CursorLockMode previousCursor;
         bool previousCursorVisible;
@@ -51,7 +52,7 @@ namespace DogLife
             for(int i=0;i<optionButtons.Length;i++){int choice=i;optionButtons[i].onClick.AddListener(()=>CycleOption(choice/2,choice%2==0?-1:1));}
             audioSettings=gameObject.AddComponent<AudioSettingsPanel>();audioSettings.Initialize(panel);
             var card=panel.transform.Find("Settings Card");
-            if(card)AdventureUI.Button(card,"ReturnTitle","타이틀로 나가기",new Vector2(-315,-412),new Vector2(330,58),card.Find("Heading").GetComponent<Text>().font,ReturnToTitle);
+            if(card)returnButton=AdventureUI.Button(card,"ReturnTitle","타이틀로 나가기",new Vector2(-315,-412),new Vector2(330,58),card.Find("Heading").GetComponent<Text>().font,ReturnToTitle);
             AdventureUI.Theme(gameObject);
             SceneManager.activeSceneChanged+=SceneChanged;
         }
@@ -69,7 +70,13 @@ namespace DogLife
                 // 새 계곡 HUD는 설정 바로가기를 표시하지 않고 Esc 메뉴만 유지합니다.
                 // 별도 로비도 자체 설정 아이콘을 사용하므로 기존 전투용 바로가기를 숨깁니다.
                 if(button.name=="Open Settings")button.gameObject.SetActive(!FindFirstObjectByType<TitleScreen>()&&!FindFirstObjectByType<ValleyHUD>()&&!FindFirstObjectByType<ValleyLobbyPresentation>());
-                else if(button.name=="ReturnTitle")button.gameObject.SetActive(!FindFirstObjectByType<TitleScreen>());
+
+            if (returnButton)
+            {
+                string scene = SceneManager.GetActiveScene().path;
+                returnButton.gameObject.SetActive(scene != ValleyFusionRoomService.LobbyScene && !FindFirstObjectByType<TitleScreen>());
+                returnButton.GetComponentInChildren<Text>(true).text = scene == ValleyFusionRoomService.MatchScene ? "로비로 나가기" : "타이틀로 나가기";
+            }
         }
         void SceneChanged(Scene oldScene,Scene newScene){if(IsOpen)Close();UpdateLauncher();}
         void OnDestroy()
@@ -93,7 +100,7 @@ namespace DogLife
                 renderScale.enabled=WorldRenderScale.Scale<.999f;
             }
             // 사설방 창을 닫은 Esc가 같은 프레임에 설정창까지 열지 않도록 합니다.
-            if(!ValleyCustomLobbyWindow.BlocksSettingsShortcut&&!ValleyInventory.BlocksInput&&!SeasonTrialRecords.IsOpen&&!SeasonLoadingScreen.IsLoading&&!StoryBook.BlocksInput&&!SkillWindow.IsOpen&&!EconomyWindow.BlocksInput&&(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.F10)))Toggle();
+            if(!ValleyCharacterCreator.BlocksSettingsShortcut&&!ValleyCustomLobbyWindow.BlocksSettingsShortcut&&!ValleyInventory.BlocksInput&&!SeasonTrialRecords.IsOpen&&!SeasonLoadingScreen.IsLoading&&!StoryBook.BlocksInput&&!SkillWindow.IsOpen&&!EconomyWindow.BlocksInput&&(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.F10)))Toggle();
             if(AwaitingConfirmation)
             {
                 float remaining=deadline-Time.unscaledTime;
@@ -107,7 +114,7 @@ namespace DogLife
         public void Toggle(){if(AwaitingConfirmation){Revert();return;}if(IsOpen)Close();else Open();}
         public void Open()
         {
-            if(SeasonTrialRecords.IsOpen||PlayerDeathSequence.IsActive||SeasonLoadingScreen.IsLoading||StoryBook.BlocksInput)return;
+            if(ValleyShopWindow.BlocksSettingsShortcut||SeasonTrialRecords.IsOpen||PlayerDeathSequence.IsActive||SeasonLoadingScreen.IsLoading||StoryBook.BlocksInput)return;
             if(IsOpen||SkillWindow.IsOpen||EconomyWindow.IsOpen||Applying||GameGraphicsSettings.Current==null)return;
             if(!EventSystem.current)new GameObject("Settings EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
             CombatFeedback.CancelGlobalHitSlow();
@@ -131,7 +138,10 @@ namespace DogLife
             if(Applying||AwaitingConfirmation||SeasonLoadingScreen.IsLoading)return;
             Close();
             if(ValleyNetworkRules.Active){ValleyFusionRoomService.Instance.LeaveRoom();return;}
-            SeasonLoadingScreen.Load("Assets/Scenes/Title.unity");
+            var scene = SceneManager.GetActiveScene().path;
+            if (scene == ValleyFusionRoomService.LobbyScene) return;
+            if (scene == ValleyFusionRoomService.MatchScene) SceneManager.LoadSceneAsync(ValleyFusionRoomService.LobbyScene);
+            else SeasonLoadingScreen.Load("Assets/Scenes/Title.unity");
         }
         public void SelectLimit(int index)
         {

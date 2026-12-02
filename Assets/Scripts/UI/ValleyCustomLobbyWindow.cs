@@ -46,7 +46,7 @@ namespace DogLife
 
         public void Open()
         {
-            if (!overlay || GameSettingsWindow.IsOpen) return;
+            if (!overlay || ValleyShopWindow.BlocksSettingsShortcut || GameSettingsWindow.IsOpen || ValleyCharacterCreator.BlocksSettingsShortcut) return;
             opening = true;
             overlay.gameObject.SetActive(true);
             overlay.blocksRaycasts = true;

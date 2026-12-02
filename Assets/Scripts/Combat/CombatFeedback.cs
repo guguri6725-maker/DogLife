@@ -139,15 +139,18 @@ namespace DogLife
             if (attacker && target.TryGetComponent<ForestGuardianEncounter>(out var encounter)) encounter.NotifyAttacker(attacker);
             float before=target.Current;target.Damage(amount,useFullPlayerDamage,emphasized,numberGroup,contact);
             if(target.Current>=before)return false;
+            bool networkImpact = false;
             if(ValleyNetworkRules.Server)
             {
                 var source=ValleyNetworkRules.Actor(attacker);int id=source&&source.Ready?source.Object.InputAuthority.PlayerId:0;
                 var actor=ValleyNetworkRules.Actor(target);var boss=target.GetComponent<ValleyNetworkBoss>();
-                if(actor&&actor.Ready)actor.ReportImpact(contact,direction,power,tint,id);
-                else if(boss)boss.ReportImpact(contact,direction,power,tint,id);
+                float damage = before - target.Current;
+                networkImpact = (actor && actor.Ready) || (boss && boss.Object && boss.Object.IsValid);
+                if(actor&&actor.Ready) actor.ReportImpact(contact,direction,power,tint,id,damage,emphasized,numberGroup,cameraFeedback);
+                else if(networkImpact) boss.ReportImpact(contact,direction,power,tint,id,damage,emphasized,numberGroup,cameraFeedback);
             }
             // 실제 피해가 들어간 플레이어 공격에만 추가 명중 충격을 줍니다.
-            if(!target.player&&attacker&&attacker.GetComponent<PlayerWeapons>())
+            if(!networkImpact&&!target.player&&attacker&&attacker.GetComponent<PlayerWeapons>())
             {
                 var view=Camera.main;var playerCamera=view?view.GetComponent<PlayerCamera>():null;
                 // 소환 공격과 연속 공격은 피해 처리와 화면 연출을 개별적으로 선택합니다.
@@ -157,7 +160,9 @@ namespace DogLife
                 if(hitSlow&&playerFeedback)playerFeedback.StartHitSlow(power,rangedHit,boomerangHit,lightMeleeHit,bowHit);
             }
             var targetFeedback=target.GetComponent<CombatFeedback>();
-            if(!target.player)CombatContactVfx.Spawn(contact,direction,tint,power,targetFeedback?targetFeedback.contactEffectScale:1);
+            if (!networkImpact && !target.player)
+                CombatContactVfx.Spawn(contact, direction, tint, power, targetFeedback ? targetFeedback.contactEffectScale : 1,
+                    valley: ValleyFusionRoomService.IsValleyScene(target.gameObject.scene.path));
             if(!target.Dead&&target.gameObject.activeInHierarchy)
             {
                 var feedback=target.GetComponent<CombatFeedback>();if(!feedback)feedback=target.gameObject.AddComponent<CombatFeedback>();

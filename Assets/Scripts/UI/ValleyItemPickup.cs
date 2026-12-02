@@ -57,6 +57,7 @@ namespace DogLife
             {
                 if (CorpseTarget)
                 {
+                    if (ValleyNetworkRules.Active) ValleyNetworkActor.Local?.StartCorpseSearch(CorpseTarget);
                     searchingCorpse = CorpseTarget; searchElapsed = 0; activeSearch = this;
                     // 조사 시작 시 진행 중이던 공격·차징도 끊습니다.
                     var combat = inventoryUI.inventory.GetComponent<BasicWeaponCombat>();
@@ -69,12 +70,14 @@ namespace DogLife
             if (searchProgress) searchProgress.fillAmount = SearchProgress;
             if (searchElapsed >= Mathf.Max(.1f, corpseSearchDuration))
             {
-                var corpse = searchingCorpse; CancelSearch();
+                var corpse = searchingCorpse; CancelSearch(false);
                 if (corpseWindow && corpseWindow.Open(corpse)) { CorpseTarget = null; HidePrompt(); }
+                else if (ValleyNetworkRules.Active) ValleyNetworkActor.Local?.EndCorpseSearch();
             }
         }
-        void CancelSearch()
+        void CancelSearch(bool notify = true)
         {
+            if (notify && searchingCorpse && ValleyNetworkRules.Active) ValleyNetworkActor.Local?.EndCorpseSearch();
             if (activeSearch == this) activeSearch = null;
             searchingCorpse = null; searchElapsed = 0;
             if (searchProgress) searchProgress.fillAmount = 0;
@@ -142,7 +145,7 @@ namespace DogLife
                 bestAimDistance = aimDistance; bestWorldDistance = distance; nearest = item;
             }
             // 아이템과 시체를 함께 비교하므로 F 한 번에 두 대상을 동시에 처리하지 않습니다.
-            if (corpseWindow && !ValleyNetworkRules.Active)
+            if (corpseWindow)
                 foreach (var corpse in SoloPlayerCorpse.Active)
                 {
                     if (!CanReachCorpse(corpse)) continue;
@@ -154,9 +157,9 @@ namespace DogLife
                 }
             return nearest;
         }
-        public bool CanReachCorpse(SoloPlayerCorpse corpse)
+        public bool CanReachCorpse(SoloPlayerCorpse corpse, bool checkCamera = true)
         {
-            if (ValleyNetworkRules.Active || !corpse || !corpse.Available || !inventoryUI || !inventoryUI.inventory || !viewCamera) return false;
+            if (!corpse || !corpse.Available || !inventoryUI || !inventoryUI.inventory || (checkCamera && !viewCamera)) return false;
             var player = inventoryUI.inventory.transform;
             if (corpse.transform == player) return false;
             Vector3 delta = corpse.PromptPosition - (player.position - Vector3.up * .65f);
@@ -164,7 +167,7 @@ namespace DogLife
             delta.y = 0;
             return delta.sqrMagnitude <= pickupDistance * pickupDistance
                 && !Obstructed(player.position + Vector3.up * .1f, corpse.PromptPosition, player, corpse.transform)
-                && !Obstructed(viewCamera.transform.position, corpse.PromptPosition, player, corpse.transform);
+                && (!checkCamera || !Obstructed(viewCamera.transform.position, corpse.PromptPosition, player, corpse.transform));
         }
         bool Obstructed(Vector3 from, Vector3 to, Transform player, Transform item)
         {

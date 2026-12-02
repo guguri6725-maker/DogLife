@@ -26,7 +26,9 @@ namespace DogLife
         public BagEntry[] testEquipment = new BagEntry[5];
         public string ownerName = "플레이어";
         public bool IsCorpse { get; private set; }
-        public bool Available => IsCorpse && isActiveAndEnabled && !ValleyNetworkRules.Active;
+        public bool Available => IsCorpse && isActiveAndEnabled && (!ValleyNetworkRules.Active || (Actor && Actor.Ready));
+        public ValleyNetworkActor Actor { get; private set; }
+        public int ContentsRevision { get; private set; }
         public IReadOnlyList<BagEntry> Contents => contents;
         public IReadOnlyList<BagEntry> Equipment => equipment;
         public Vector3 PromptPosition => (bodyRenderer ? bodyRenderer.transform.position : transform.position) + Vector3.up * .4f;
@@ -40,6 +42,7 @@ namespace DogLife
         void Awake()
         {
             if (ValleyNetworkRules.Active && startAsCorpse) { gameObject.SetActive(false); return; }
+            Actor = GetComponentInParent<ValleyNetworkActor>();
             if (health) health.Died += OnDeath;
         }
         void Start()
@@ -68,15 +71,62 @@ namespace DogLife
             }
             return result;
         }
+        public void BeginNetworkDeath(bool authority)
+        {
+            if (IsCorpse) return;
+            Register();
+            RefreshNetworkContents();
+            animationPose.BeginDeath();
+            var capsule = GetComponent<CapsuleCollider>();
+            var body = GetComponent<Rigidbody>();
+            capsule.enabled = true;
+            capsule.isTrigger = !authority;
+            body.isKinematic = !authority;
+            if (authority)
+            {
+                body.useGravity = true;
+                StartCoroutine(SettleBody());
+            }
+        }
+
+        public void RefreshNetworkContents()
+        {
+            if (!IsCorpse || !inventoryUI) return;
+            contents = inventoryUI.CaptureCorpseBag();
+            equipment = inventoryUI.CaptureCorpseEquipment();
+            ContentsRevision++;
+        }
+
+        public BagEntry FindEntry(string id)
+        {
+            foreach (var item in contents) if (item != null && item.HasItem && item.instanceId == id) return item;
+            foreach (var item in equipment) if (item != null && item.HasItem && item.instanceId == id) return item;
+            return null;
+        }
+
         public bool TryTake(BagEntry entry, ValleyInventory receiver, Vector2Int? cell = null)
+        {
+            if (ValleyNetworkRules.Active)
+            {
+                if (!Available || entry == null || !entry.HasItem || !receiver) return false;
+                var player = ValleyNetworkRules.Actor(receiver);
+                if (!player || !player.IsLocal || player == Actor) return false;
+                player.RequestCorpseItem(this, entry.instanceId, cell);
+                return false; // Both inventories refresh from the confirmed host revision.
+            }
+            return Transfer(entry, receiver, cell, true);
+        }
+
+        internal bool Transfer(BagEntry entry, ValleyInventory receiver, Vector2Int? cell, bool checkCamera)
         {
             if (!Available || entry == null || !entry.HasItem || !receiver || receiver == inventoryUI
                 || (Array.IndexOf(contents, entry) < 0 && Array.IndexOf(equipment, entry) < 0)) return false;
             var interaction = receiver.GetComponent<ValleyItemPickup>();
-            if (!interaction || !interaction.CanReachCorpse(this)) return false;
+            if (!interaction || !interaction.CanReachCorpse(this, checkCamera)) return false;
             int taken = receiver.ReceiveCorpseItem(entry, cell);
             if (taken <= 0) return false;
             if (inventoryUI) inventoryUI.RemoveCorpseItem(entry, taken);
+            ContentsRevision++;
             // 같은 카드의 반복 클릭으로 복제되지 않도록 성공한 수량만 시체에서 즉시 뺍니다.
             if (entry.weapon) entry.weapon = null;
             else entry.potions = Mathf.Max(0, entry.potions - taken);
@@ -107,16 +157,23 @@ namespace DogLife
             var capsule = GetComponent<CapsuleCollider>();
             if (!body || !capsule) yield break;
             body.linearVelocity = new Vector3(0, Mathf.Min(0, body.linearVelocity.y), 0);
+            var motor = GetComponent<PlayerMotor>();
+            int layers = motor ? motor.groundMask.value | 1 : Physics.DefaultRaycastLayers;
             for (;;)
             {
                 yield return new WaitForFixedUpdate();
                 var bounds = capsule.bounds;
-                bool grounded = false;
-                foreach (var hit in Physics.RaycastAll(bounds.center, Vector3.down, bounds.extents.y + .12f,
-                    ~0, QueryTriggerInteraction.Ignore))
-                    if (!hit.transform.IsChildOf(transform) && !hit.collider.GetComponentInParent<CombatHealth>() && hit.normal.y > .4f)
-                    { grounded = true; break; }
-                if (grounded && Mathf.Abs(body.linearVelocity.y) < .5f) break;
+                float nearest = float.PositiveInfinity;
+                foreach (var hit in Physics.RaycastAll(bounds.center, Vector3.down, bounds.extents.y + .12f, layers, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<CombatHealth>() || hit.normal.y <= .4f) continue;
+                    nearest = Mathf.Min(nearest, hit.distance);
+                }
+                if (float.IsFinite(nearest) && body.linearVelocity.y <= .5f)
+                {
+                    body.position += Vector3.up * (bounds.extents.y - nearest);
+                    break;
+                }
             }
             body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero;
             body.isKinematic = true;

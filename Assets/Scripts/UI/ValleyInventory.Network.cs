@@ -44,7 +44,13 @@ namespace DogLife
         }
         public void ApplyNetworkSnapshot(string json)
         {
-            if (networkCatalog == null) networkCatalog = new List<InventoryWeapon>(inventory.OwnedWeapons).ToArray();
+            if (networkCatalog == null)
+            {
+                var available = new List<InventoryWeapon>(inventory.OwnedWeapons);
+                var catalog = Resources.Load<RunWeaponCatalog>("RunWeaponCatalog");
+                if (catalog) available.AddRange(catalog.weapons);
+                networkCatalog = available.ToArray();
+            }
             var data = JsonUtility.FromJson<NetworkBag>(json); if (data == null) return;
             // 묶음·장착·가방 좌표를 한 번에 적용해 중간 상태에서 물약이 합쳐지는 것을 막습니다.
             inventory.ApplyNetworkInventory(data, networkCatalog);

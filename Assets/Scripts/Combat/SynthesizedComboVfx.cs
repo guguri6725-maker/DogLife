@@ -89,10 +89,9 @@ namespace DogLife
             }
             Render(0);
         }
-        public void InitializeContact(Vector3 point,Vector3 direction,float power,float scale=1)
+        public void InitializeContact(Vector3 point,Vector3 direction,float power,float scale=1,bool valley=false)
         {
             StartEffect();
-            // 모든 적에게 뼈 무기의 상아색 중심과 영혼의 청백색 잔광을 공통 적용합니다.
             var camera=Camera.main;
             var axis=camera?camera.transform.position-point:-direction;
             axis=axis.sqrMagnitude>.001f?axis.normalized:Vector3.forward;
@@ -101,6 +100,26 @@ namespace DogLife
             var up=Vector3.Cross(axis,right).normalized;
             // 공통 적중 효과만 약 1.6배 확대하고 섬광과 잔향의 가독성을 높입니다.
             float size=.62f*Mathf.Clamp(power,1,1.4f)*Mathf.Clamp(scale,.5f,2);
+            if (valley) AddValleyContact(point, axis, right, up, size);
+            else AddCampaignContact(point, axis, right, up, size);
+            Render(0);
+        }
+        void AddCampaignContact(Vector3 point, Vector3 axis, Vector3 right, Vector3 up, float size)
+        {
+            var tint=new Color(1,.64f,.16f,1);var white=new Color(1,.98f,.88f,1);
+            Add(new[]{point-right*size*1.3f,point,point+right*size*1.3f},white,.15f,.18f);
+            Add(new[]{point-up*size,point,point+up*size*1.6f},white,.135f,.19f);
+            var diagonal=(right+up).normalized;
+            Add(new[]{point-diagonal*size*.85f,point,point+diagonal*size*.85f},white,.085f,.15f);
+            diagonal=(right-up).normalized;
+            Add(new[]{point-diagonal*size*.7f,point,point+diagonal*size*.7f},white,.075f,.14f);
+            Shards(point,axis,right,tint,17,size*1.4f,.34f,1.5f);
+            Add(Circle(point,right,up,size*.4f),Alpha(white,.95f),.07f,.2f,0,false,Vector3.zero,1.5f);
+            Add(Circle(point,right,up,size*.75f),Alpha(tint,.8f),.045f,.3f,.025f,false,Vector3.zero,.9f);
+            Add(Circle(point,right,up,size*.5f),Alpha(tint,.45f),.11f,.18f,0,false,Vector3.zero,.7f);
+        }
+        void AddValleyContact(Vector3 point, Vector3 axis, Vector3 right, Vector3 up, float size)
+        {
             var tint=new Color(1,.79f,.43f,1);var white=new Color(1,.98f,.87f,1);
             var spirit=new Color(.67f,.86f,1,.45f);
             var diagonal=(right*.82f+up*.57f).normalized;
@@ -122,7 +141,6 @@ namespace DogLife
                 Add(arc,Alpha(spirit,.6f),.045f,.32f,.02f,false,Vector3.zero,2.1f);
             }
             Shards(point,axis,right,Alpha(spirit,.65f),5,size*.55f,.42f,.55f);
-            Render(0);
         }
         void Shards(Vector3 center,Vector3 forward,Vector3 right,Color tint,int count,float size,float life,float widthScale=1)
         {

@@ -62,6 +62,8 @@ namespace DogLife
         const string DaggerLayer="Blade Upper Body";
         bool upperBodyAttack;
         [SerializeField] private float bowChargeSeconds=1.2f;
+        [SerializeField, Min(0f)] float spiritBowRecoverySeconds;
+        float nextBowDrawAt;
         [SerializeField] private float spearThrustInterval=.08f;
         bool charging;
         GameAudio.Handle chargeSound;
@@ -126,13 +128,15 @@ namespace DogLife
         public bool LocksPosture=>IsAttacking&&!RelicChannel&&!(item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&step>=0&&(GuidedSword ? !FinishingStep : step<2))));
         // 기본형과 합성형은 같은 무기별 콤보와 애니메이션을 공유합니다.
         public bool Ready=>isActiveAndEnabled&&animator&&inventory&&inventory.EquippedWeapon&&!(potionUse&&potionUse.IsHolding);
+        internal bool CanPressAttack => Ready && (Time.time >= nextBowDrawAt
+            || inventory.EquippedWeapon.weaponCategory != InventoryWeapon.WeaponCategory.Bow);
         void Awake(){inventory=GetComponent<PlayerInventory>();motor=GetComponent<PlayerMotor>();weapons=GetComponent<PlayerWeapons>();potionUse=GetComponent<ValleyPotionUse>();health=GetComponent<CombatHealth>();karma=GetComponent<PlayerKarma>();relics=RelicLoadout.Get(gameObject);relicEffects=GetComponent<RelicCombatEffects>()??gameObject.AddComponent<RelicCombatEffects>();}
         // 시체 조사와 소지품 확인 중에는 직접 호출된 공격 입력도 막습니다.
         bool Interrupted=>(health&&health.Dead)||!weapons.enabled||(ValleyNetworkRules.Local(this)&&(SkillWindow.BlocksGameplayInput||ValleyItemPickup.BlocksAttackFor(this)))||(motor&&(motor.IsMantling||motor.IsKnockedBack||(motor.IsDashing&&!RelicChannel)));
         public void PressAttack()
         {
             var net = ValleyNetworkRules.Actor(this); if (net && net.Request(ValleyNetworkActor.Command.Press)) return;
-            if(!Ready||Interrupted||Whirlwind)return;
+            if(!CanPressAttack||Interrupted||Whirlwind)return;
             attackHeld=true;
             if(charging)return;
             if(inventory.EquippedWeapon.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang&&activeBoomerang)return;
@@ -187,6 +191,9 @@ namespace DogLife
             weapons.RefreshAimDirection();direction=weapons.AimDirection;if(motor)motor.FaceForAttack(direction);
             if (spiritBow)
             {
+                // Remote peers replay the host's accepted inputs, even when two RPCs arrive in one frame.
+                if (!net || !net.Ready || net.HasStateAuthority)
+                    nextBowDrawAt = Time.time + spiritBowRecoverySeconds;
                 UpdateChargeVisual();
                 GameAudio.WeaponAttack(item, 0, transform.position);
                 Strike();

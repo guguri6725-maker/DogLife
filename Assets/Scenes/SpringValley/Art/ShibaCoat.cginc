@@ -1,4 +1,5 @@
 // 표면과 털이 같은 피격 색을 사용하며 평소 색과 투명도는 그대로 유지합니다.
+float4 _CoatTint;
 float _HitFlash;
 float3 shibaHitFlash(float3 colour)
 {
@@ -17,7 +18,7 @@ float shibaEye(float3 p)
 }
 float3 shibaCoat(float3 p,float3 n)
 {
-    float3 tan=float3(.67,.40,.19);
+    float3 tan=_CoatTint.rgb;
     float3 cream=float3(.91,.83,.65);
     float belly=(1-smoothstep(.53,.78,p.y))*(1-smoothstep(.2,.34,abs(p.x)));
     float chest=shibaPatch(p,float3(0,.76,.38),float3(.30,.40,.24));

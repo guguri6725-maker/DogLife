@@ -74,18 +74,20 @@ namespace DogLife
         // 지정 위치가 없으면 위쪽 빈칸부터 찾습니다. 공간 확인 전에는 소유권을 바꾸지 않습니다.
         public int ReceiveCorpseItem(SoloPlayerCorpse.BagEntry entry, Vector2Int? placement)
         {
-            if (ValleyNetworkRules.Active || entry == null || !entry.HasItem || !inventory || !health || health.Dead) return 0;
+            if ((ValleyNetworkRules.Active && !ValleyNetworkRules.Server) || entry == null || !entry.HasItem || !inventory || !health || health.Dead) return 0;
             Refresh();
             if (entry.weapon)
             {
-                if (string.IsNullOrEmpty(entry.instanceId) || inventory.FindInstance(entry.instanceId) || ids.Count >= cards.Length) return 0;
+                if (string.IsNullOrEmpty(entry.instanceId) || ids.Count >= cards.Length) return 0;
                 var size = WeaponFootprint(entry.weapon);
                 Vector2Int at;
                 if (placement.HasValue) { at = placement.Value; if (!Free(size, at)) return 0; }
                 else if (!FindCorpseBagSpace(size, out at)) return 0;
-                positions[entry.instanceId] = at;
-                if (inventory.RestoreWorldWeapon(entry.weapon, entry.instanceId)) return 1;
-                positions.Remove(entry.instanceId); return 0;
+                // Separate players may start with the same serialized starter weapon ID.
+                string id = inventory.FindInstance(entry.instanceId) ? System.Guid.NewGuid().ToString("N") : entry.instanceId;
+                positions[id] = at;
+                if (inventory.RestoreWorldWeapon(entry.weapon, id)) return 1;
+                positions.Remove(id); return 0;
             }
             if (!economy) return 0;
             int remaining = Mathf.Min(entry.potions, PotionStackLimit, int.MaxValue - economy.HealingPotions);
