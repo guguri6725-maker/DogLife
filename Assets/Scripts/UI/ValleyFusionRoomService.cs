@@ -40,6 +40,7 @@ namespace DogLife
         }
         async Task ReturnToLobby()
         {
+            ValleyLoadoutSession.Commit();
             Instance=null; Time.timeScale=1;Time.fixedDeltaTime=.02f;
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
             var load=UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(LobbyScene);
@@ -160,12 +161,16 @@ namespace DogLife
             try { await action(operation.Token); }
             catch (OperationCanceledException)
             {
+                bool wasMatch = MatchStarted;
                 await StopRunner();
+                if (wasMatch && this && !tearingDown) await ReturnToLobby();
                 Status = userCancelled ? "연결을 취소했어요." : "연결 시간이 초과됐어요. 다시 시도해 주세요.";
             }
             catch (Exception ex)
             {
+                bool wasMatch = MatchStarted;
                 await StopRunner();
+                if (wasMatch && this && !tearingDown) await ReturnToLobby();
                 Status = ex is RoomConnectionException ? ErrorMessage(ex.Message) : "연결하지 못했어요. 설정과 인터넷 연결을 확인해 주세요.";
                 // App ID, 방 비밀번호, 인증 토큰을 로그에 남기지 않습니다.
                 Debug.LogWarning("[Valley Custom] Connection failed: " + ex.GetType().Name);
@@ -181,8 +186,19 @@ namespace DogLife
 
         public override void LeaveRoom()
         {
-            if (Busy) { userCancelled = true; operation?.Cancel(); return; }
-            Run(async token => { bool wasMatch=MatchStarted; await StopRunner(); if(wasMatch){await ReturnToLobby();return;} Status = "방에서 나왔어요. 새로고침으로 목록을 확인해 주세요."; }, "연결을 종료하는 중…");
+            if (Busy)
+            {
+                // 최종 소지품을 받고 있는 도중의 중복 클릭은 저장을 중단하지 않습니다.
+                if (MatchStarted) return;
+                userCancelled = true; operation?.Cancel(); return;
+            }
+            Run(async token => {
+                bool wasMatch = MatchStarted;
+                if (wasMatch && !await FinalizeMatchInventories(token)) return;
+                await StopRunner();
+                if (wasMatch) { await ReturnToLobby(); return; }
+                Status = "방에서 나왔어요. 새로고침으로 목록을 확인해 주세요.";
+            }, "소지품을 저장하고 연결을 종료하는 중…");
         }
 
         public override void CloseBrowser()
@@ -194,12 +210,14 @@ namespace DogLife
         async Task StopRunner()
         {
             var old = runner;
+            if (MatchStarted) ValleyLoadoutSession.Commit();
+            ResetLoadoutTransfer();
             runner = null;
             InRoom = lobbyReady = false;
             expectedToken = null;
             RoomName = RoomCode = Members = "";
             rooms.Clear();
-            if (!old) return;
+            if (!old) { MatchStarted = false; return; }
             old.RemoveCallbacks(this);
             try { await old.Shutdown(); }
             catch (Exception ex) { Debug.LogWarning("[Valley Custom] Shutdown: " + ex.GetType().Name); }
@@ -208,6 +226,7 @@ namespace DogLife
 
         void Update()
         {
+            TickPendingLoadouts();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             TickProbe();
 #endif
@@ -304,7 +323,7 @@ namespace DogLife
         public void OnUserSimulationMessage(NetworkRunner r, SimulationMessagePtr message) { }
         public void OnCustomAuthenticationResponse(NetworkRunner r, Dictionary<string, object> data) { }
         public void OnHostMigration(NetworkRunner r, HostMigrationToken token) { if (r == runner) LeaveRoom(); }
-        public void OnReliableDataReceived(NetworkRunner r, PlayerRef p, ReliableKey key, ReadOnlySpan<byte> data) { }
+        public void OnReliableDataReceived(NetworkRunner r, PlayerRef p, ReliableKey key, ReadOnlySpan<byte> data) { ReceiveLoadout(r, p, key, data); }
         public void OnReliableDataProgress(NetworkRunner r, PlayerRef p, ReliableKey key, float progress) { }
         public void OnSceneLoadDone(NetworkRunner r) { if(r==runner && ValleyNetworkScene.Instance)ValleyNetworkScene.Instance.SpawnPlayers(r); }
         public void OnSceneLoadStart(NetworkRunner r) { if(r==runner)MatchStarted=true; }

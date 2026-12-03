@@ -1,0 +1,81 @@
+{
+  "scene": "Assets/Scenes/SpringValley/SpringValley.unity",
+  "root": "Spring landscape/Root bridge/Continuous bridge collision",
+  "collisionAsset": "Assets/Scenes/SpringValley/Geometry/BridgeCollision/SV_BridgeContinuousCollision.fbx",
+  "changes": {
+    "continuousWalkSurface": true,
+    "continuousRails": 2,
+    "replacedDeckBoxes": 15,
+    "replacedRailBoxes": 30,
+    "disabledVisualMeshCollider": true,
+    "disabledIntrudingRootCapsules": 10,
+    "remainingRootCapsules": 0,
+    "fittedRootMeshCollider": "SV_BridgeFittedBankRoots.fbx",
+    "rootFollowupValidation": "bank_root_validation_report.json",
+    "unchangedVisualGeometry": true
+  },
+  "validation": {
+    "staticSweeps": {
+      "samples": 2145,
+      "missing": 0,
+      "blocks": 0,
+      "fails": []
+    },
+    "ascentObservations": [
+      {
+        "position": [
+          314.466125,
+          96.316246,
+          358.3444
+        ],
+        "progress": 143.0376,
+        "lateral": 0.52183485,
+        "speed": 3.99767685,
+        "Grounded": true,
+        "time": 43.37351
+      }
+    ],
+    "descentObservations": [
+      {
+        "position": [
+          315.0483,
+          96.39092,
+          362.3505
+        ],
+        "progress": 147.081619,
+        "lateral": 0.338516682,
+        "speed": 4.00231838,
+        "Grounded": true,
+        "time": 73.06077
+      },
+      {
+        "position": [
+          296.56134,
+          62.9014664,
+          268.2518
+        ],
+        "progress": 51.18503,
+        "lateral": -0.0814573541,
+        "speed": 4.107108,
+        "Grounded": true,
+        "time": 99.01099
+      },
+      {
+        "position": [
+          265.774658,
+          34.54369,
+          99.44365
+        ],
+        "progress": -120.400253,
+        "lateral": 1.50048757,
+        "speed": 3.9077177,
+        "Grounded": true,
+        "time": 144.2789
+      }
+    ],
+    "playerTransformAndControlsRestored": true,
+    "temporaryTestHeadingRemoved": true,
+    "sceneSaved": true,
+    "unityErrors": 0
+  }
+}

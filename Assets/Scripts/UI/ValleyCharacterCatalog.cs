@@ -40,6 +40,10 @@ namespace DogLife
         public const string DraftHex = "D99152";
         public const string OriginalHex = "AB6630";
         public string name, characterId, hex;
+        // 같은 종류·이름의 캐릭터도 서로 다른 소지품을 유지합니다.
+        public string inventoryId;
+
+        public void EnsureInventoryId() { if (string.IsNullOrEmpty(inventoryId)) inventoryId = Guid.NewGuid().ToString("N"); }
 
         public static bool TryColor(string text, out Color color)
         {
@@ -64,6 +68,7 @@ namespace DogLife
 
         public void Save()
         {
+            EnsureInventoryId();
             PlayerPrefs.SetString(Key, JsonUtility.ToJson(this));
             PlayerPrefs.Save();
         }

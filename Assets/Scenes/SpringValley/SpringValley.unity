@@ -2882,7 +2882,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.0084646
   m_Height: 12.179848
@@ -3283,7 +3283,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.8574283
   m_Height: 12.75835
@@ -8260,6 +8260,7 @@ MonoBehaviour:
   highlight: {fileID: 43603728}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &43603728
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -15444,6 +15445,7 @@ MonoBehaviour:
   highlight: {fileID: 71764702}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &71764702
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17430,7 +17432,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.2485623
   m_Height: 13.879783
@@ -17691,7 +17693,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.1771513
   m_Height: 13.877968
@@ -20675,6 +20677,7 @@ Transform:
   - {fileID: 541757505}
   - {fileID: 882712816}
   - {fileID: 1772947849}
+  - {fileID: 2049901628}
   m_Father: {fileID: 598136267}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &96046031
@@ -21857,7 +21860,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.468467
   m_Height: 12.979698
@@ -26597,6 +26600,7 @@ MonoBehaviour:
   highlight: {fileID: 123782709}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &123782709
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -27200,6 +27204,7 @@ MonoBehaviour:
   highlight: {fileID: 125845056}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &125845056
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -27874,6 +27879,7 @@ MonoBehaviour:
   highlight: {fileID: 130751177}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &130751177
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -33580,7 +33586,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.1771517
   m_Height: 13.4057
@@ -34833,6 +34839,7 @@ MonoBehaviour:
   highlight: {fileID: 165442594}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &165442594
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -37474,6 +37481,7 @@ MonoBehaviour:
   highlight: {fileID: 180925709}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &180925709
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -45234,7 +45242,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.57730037
   m_Height: 14.00151
@@ -45303,6 +45311,7 @@ MonoBehaviour:
   highlight: {fileID: 212429912}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &212429912
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -47910,7 +47919,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.8574413
   m_Height: 15.478564
@@ -51872,7 +51881,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.8084153
   m_Height: 13.480769
@@ -55676,7 +55685,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.64397335
   m_Height: 12.211689
@@ -58340,7 +58349,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.2485639
   m_Height: 15.165168
@@ -60270,6 +60279,7 @@ MonoBehaviour:
   highlight: {fileID: 284767061}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &284767061
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -61384,6 +61394,7 @@ MonoBehaviour:
   highlight: {fileID: 289192117}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &289192117
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -68064,6 +68075,7 @@ MonoBehaviour:
   highlight: {fileID: 333303305}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &333303305
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -70277,6 +70289,7 @@ MonoBehaviour:
   highlight: {fileID: 342971309}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &342971309
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -71162,6 +71175,7 @@ MonoBehaviour:
   highlight: {fileID: 346423362}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &346423362
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -72872,6 +72886,60 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 357518574}
   m_Mesh: {fileID: 4300000, guid: a0eef6cb5f5f7da4587c3fb34508cacc, type: 2}
+--- !u!1 &358296312
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 358296313}
+  - component: {fileID: 358296314}
+  m_Layer: 8
+  m_Name: Bridge_WeldedWalkSurface
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &358296313
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 358296312}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2049901628}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!64 &358296314
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 358296312}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -1386907101643514186, guid: 4042eed520997a64796a53a317691893, type: 3}
 --- !u!1001 &358442520
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -73294,7 +73362,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.7076963
   m_Height: 11.704374
@@ -74387,6 +74455,7 @@ MonoBehaviour:
   highlight: {fileID: 362918733}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &362918733
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -77147,7 +77216,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.917658
   m_Height: 14.754252
@@ -77451,7 +77520,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.0084637
   m_Height: 12.370365
@@ -83818,7 +83887,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.8226336
   m_Height: 12.921018
@@ -85247,7 +85316,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.60171634
   m_Height: 14.414918
@@ -86979,6 +87048,7 @@ MonoBehaviour:
   highlight: {fileID: 426663845}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &426663845
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -92580,6 +92650,7 @@ MonoBehaviour:
   highlight: {fileID: 451426887}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &451426887
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -95892,6 +95963,7 @@ MonoBehaviour:
   highlight: {fileID: 466689327}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &466689327
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -98665,6 +98737,7 @@ MonoBehaviour:
   highlight: {fileID: 483416468}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &483416468
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -103630,7 +103703,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.4684689
   m_Height: 12.962103
@@ -107356,7 +107429,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.9176606
   m_Height: 12.997438
@@ -109242,6 +109315,7 @@ MonoBehaviour:
   highlight: {fileID: 532575230}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &532575230
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -113519,7 +113593,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.110913
   m_Height: 14.674847
@@ -114391,6 +114465,7 @@ MonoBehaviour:
   highlight: {fileID: 551776238}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &551776238
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -115988,7 +116063,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.5673162
   m_Height: 13.448164
@@ -120844,7 +120919,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.80841935
   m_Height: 12.840401
@@ -127707,6 +127782,7 @@ MonoBehaviour:
   highlight: {fileID: 611978403}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &611978403
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -131785,6 +131861,7 @@ MonoBehaviour:
   highlight: {fileID: 630880592}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &630880592
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -133749,6 +133826,60 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3657274513618705311, guid: 6956a6ce7556271428ea6ad0e298eca6, type: 3}
   m_PrefabInstance: {fileID: 640371045}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &641624646
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 641624647}
+  - component: {fileID: 641624648}
+  m_Layer: 8
+  m_Name: Bridge_RightSmoothRail
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &641624647
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 641624646}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2049901628}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!64 &641624648
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 641624646}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -1775802805513236133, guid: 4042eed520997a64796a53a317691893, type: 3}
 --- !u!1 &642442762
 GameObject:
   m_ObjectHideFlags: 0
@@ -134116,7 +134247,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.197891
   m_Height: 14.027033
@@ -143795,7 +143926,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.60171306
   m_Height: 12.692886
@@ -145607,6 +145738,7 @@ MonoBehaviour:
   highlight: {fileID: 691917177}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &691917177
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -147031,7 +147163,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.008464
   m_Height: 13.587348
@@ -147844,7 +147976,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.2485576
   m_Height: 15.578647
@@ -153196,6 +153328,7 @@ MonoBehaviour:
   highlight: {fileID: 715633258}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &715633258
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -156189,6 +156322,7 @@ MonoBehaviour:
   highlight: {fileID: 728217356}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &728217356
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -157497,6 +157631,11 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 733446969}
   m_CullTransparentMesh: 1
+--- !u!4 &733532337 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2398222559944259742, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
+  m_PrefabInstance: {fileID: 8734326310435264707}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &733809851
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -164964,7 +165103,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.1108949
   m_Height: 14.841269
@@ -166682,7 +166821,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.6206055
   m_Height: 13.835846
@@ -178855,6 +178994,7 @@ GameObject:
   - component: {fileID: 843966064}
   - component: {fileID: 843966066}
   - component: {fileID: 843966065}
+  - component: {fileID: 843966067}
   m_Layer: 0
   m_Name: Braided bank roots
   m_TagString: Untagged
@@ -179006,6 +179146,28 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 843966063}
   m_Mesh: {fileID: 4300000, guid: 9892496b17409a0439346310ba2e1744, type: 2}
+--- !u!64 &843966067
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 843966063}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -3561292424919669597, guid: 259ecf8b7e6def84bb24d10b789b52ba, type: 3}
 --- !u!1001 &844047630
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -179338,7 +179500,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.1979007
   m_Height: 13.879125
@@ -184024,7 +184186,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.2485557
   m_Height: 13.8063545
@@ -185554,7 +185716,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.5673074
   m_Height: 13.257568
@@ -191402,7 +191564,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.7077032
   m_Height: 12.927301
@@ -196472,7 +196634,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.73803526
   m_Height: 12.200978
@@ -204534,7 +204696,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.6017163
   m_Height: 14.782473
@@ -206930,6 +207092,7 @@ MonoBehaviour:
   highlight: {fileID: 973638955}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &973638955
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -214757,6 +214920,7 @@ MonoBehaviour:
   highlight: {fileID: 1018437519}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1018437519
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -216340,6 +216504,10 @@ PrefabInstance:
     - target: {fileID: 4090416890032350154, guid: c0e435f534d6c1845b705c670dfd6e6d, type: 3}
       propertyPath: m_Name
       value: Walkdeck
+      objectReference: {fileID: 0}
+    - target: {fileID: 4090416890032350154, guid: c0e435f534d6c1845b705c670dfd6e6d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7149896620233165318, guid: c0e435f534d6c1845b705c670dfd6e6d, type: 3}
       propertyPath: m_Mesh
@@ -219298,6 +219466,7 @@ MonoBehaviour:
   highlight: {fileID: 1039407488}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1039407488
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -220149,6 +220318,7 @@ MonoBehaviour:
   highlight: {fileID: 1042375869}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1042375869
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -227781,6 +227951,7 @@ MonoBehaviour:
   highlight: {fileID: 1084304583}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1084304583
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -230072,6 +230243,7 @@ MonoBehaviour:
   highlight: {fileID: 1096034627}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1096034627
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -230173,6 +230345,7 @@ MonoBehaviour:
   highlight: {fileID: 1096387445}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1096387445
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -230274,6 +230447,7 @@ MonoBehaviour:
   highlight: {fileID: 1096572470}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1096572470
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -232226,7 +232400,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.9176559
   m_Height: 12.770809
@@ -241455,6 +241629,7 @@ MonoBehaviour:
   highlight: {fileID: 1149377966}
   equipmentSlot: 0
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1149377966
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -246951,6 +247126,7 @@ MonoBehaviour:
   highlight: {fileID: 1178085741}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1178085741
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -247399,6 +247575,7 @@ MonoBehaviour:
   highlight: {fileID: 1179152929}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1179152929
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -251133,6 +251310,7 @@ MonoBehaviour:
   highlight: {fileID: 1195536836}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1195536836
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -251523,7 +251701,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.91765726
   m_Height: 14.448213
@@ -258936,7 +259114,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.1978927
   m_Height: 13.876436
@@ -262703,6 +262881,7 @@ MonoBehaviour:
   highlight: {fileID: 1256741160}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1256741160
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -263177,7 +263356,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.6439683
   m_Height: 12.244386
@@ -267664,6 +267843,7 @@ MonoBehaviour:
   highlight: {fileID: 1280236790}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1280236790
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -269956,6 +270136,7 @@ MonoBehaviour:
   highlight: {fileID: 1294129133}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1294129133
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -271091,7 +271272,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.1771557
   m_Height: 13.591656
@@ -274571,7 +274752,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.577295
   m_Height: 12.86527
@@ -275296,6 +275477,7 @@ MonoBehaviour:
   highlight: {fileID: 1325877887}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1325877887
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -277642,6 +277824,7 @@ MonoBehaviour:
   highlight: {fileID: 1336601349}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1336601349
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -286124,6 +286307,7 @@ MonoBehaviour:
   highlight: {fileID: 1372674322}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1372674322
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -286211,7 +286395,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.82264286
   m_Height: 12.7960205
@@ -300223,6 +300407,7 @@ MonoBehaviour:
   highlight: {fileID: 1426908991}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1426908991
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -307066,7 +307251,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.3362474
   m_Height: 15.254289
@@ -307385,6 +307570,7 @@ MonoBehaviour:
   highlight: {fileID: 1444990820}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1444990820
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -312490,6 +312676,7 @@ MonoBehaviour:
   highlight: {fileID: 1467548136}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1467548136
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -318471,7 +318658,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.4684674
   m_Height: 13.503018
@@ -318540,6 +318727,7 @@ MonoBehaviour:
   highlight: {fileID: 1490513677}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1490513677
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -319249,7 +319437,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.3362441
   m_Height: 14.983073
@@ -319829,7 +320017,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.6439747
   m_Height: 13.876856
@@ -323854,7 +324042,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.4684659
   m_Height: 13.769715
@@ -324094,7 +324282,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.6439757
   m_Height: 13.77715
@@ -324216,6 +324404,7 @@ MonoBehaviour:
   highlight: {fileID: 1516466935}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1516466935
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330526,7 +330715,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.7077017
   m_Height: 11.803048
@@ -330581,7 +330770,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.8084136
   m_Height: 13.016836
@@ -332109,6 +332298,7 @@ MonoBehaviour:
   highlight: {fileID: 1552268380}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1552268380
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -332802,7 +332992,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.7380365
   m_Height: 12.258726
@@ -340840,6 +341030,7 @@ MonoBehaviour:
   highlight: {fileID: 1577978688}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1577978688
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -341248,6 +341439,7 @@ MonoBehaviour:
   highlight: {fileID: 1579136539}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1579136539
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -344415,6 +344607,7 @@ MonoBehaviour:
   highlight: {fileID: 1597111720}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1597111720
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -347763,7 +347956,7 @@ MeshCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 5
   m_Convex: 0
   m_CookingOptions: 30
@@ -348444,6 +348637,7 @@ MonoBehaviour:
   highlight: {fileID: 1617717957}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1617717957
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -350012,7 +350206,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.8226444
   m_Height: 14.292324
@@ -351534,7 +351728,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.5772961
   m_Height: 13.190302
@@ -358418,7 +358612,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.0853138
   m_Height: 13.022836
@@ -361196,7 +361390,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.75113934
   m_Height: 14.632017
@@ -361606,7 +361800,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.6510166
   m_Height: 14.786134
@@ -364947,7 +365141,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.56731766
   m_Height: 13.55247
@@ -365363,7 +365557,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.82264596
   m_Height: 14.043633
@@ -373304,7 +373498,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.75030774
   m_Height: 14.270512
@@ -379982,7 +380176,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1772947849
 Transform:
   m_ObjectHideFlags: 0
@@ -380657,7 +380851,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.5673103
   m_Height: 13.432922
@@ -380906,6 +381100,7 @@ MonoBehaviour:
   highlight: {fileID: 1774695444}
   equipmentSlot: 1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1774695444
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -381188,6 +381383,7 @@ MonoBehaviour:
   highlight: {fileID: 1776474640}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1776474640
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -382907,7 +383103,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.6510187
   m_Height: 14.766409
@@ -387416,7 +387612,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.7077027
   m_Height: 12.70004
@@ -389385,6 +389581,7 @@ MonoBehaviour:
   highlight: {fileID: 1821400425}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1821400425
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -389658,6 +389855,7 @@ MonoBehaviour:
   highlight: {fileID: 1823697594}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1823697594
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -390185,6 +390383,7 @@ MonoBehaviour:
   highlight: {fileID: 1831936381}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1831936381
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -399079,6 +399278,7 @@ MonoBehaviour:
   highlight: {fileID: 1870500729}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1870500729
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -406286,6 +406486,7 @@ MonoBehaviour:
   highlight: {fileID: 1905267994}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1905267994
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -406642,6 +406843,7 @@ MonoBehaviour:
   highlight: {fileID: 1907401999}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1907401999
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -407156,7 +407358,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.3362412
   m_Height: 13.263592
@@ -408082,7 +408284,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.577297
   m_Height: 13.6637
@@ -408597,6 +408799,7 @@ MonoBehaviour:
   highlight: {fileID: 1913329532}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &1913329532
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -408737,6 +408940,60 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8522618595653087595, guid: 89db12bb9df79254bb43143ee502a0ca, type: 3}
   m_PrefabInstance: {fileID: 1913471487}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1913797389
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1913797390}
+  - component: {fileID: 1913797391}
+  m_Layer: 8
+  m_Name: Bridge_LeftSmoothRail
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1913797390
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1913797389}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2049901628}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!64 &1913797391
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1913797389}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -9059850729163114541, guid: 4042eed520997a64796a53a317691893, type: 3}
 --- !u!1 &1914741650
 GameObject:
   m_ObjectHideFlags: 0
@@ -420303,7 +420560,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.620621
   m_Height: 13.627411
@@ -424408,7 +424665,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.0084645
   m_Height: 13.531309
@@ -428032,7 +428289,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.8574332
   m_Height: 13.057473
@@ -434346,7 +434603,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.3362389
   m_Height: 13.494559
@@ -446102,6 +446359,40 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3657274513618705311, guid: 6956a6ce7556271428ea6ad0e298eca6, type: 3}
   m_PrefabInstance: {fileID: 2049584629}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2049901627
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2049901628}
+  m_Layer: 8
+  m_Name: Continuous bridge collision
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2049901628
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2049901627}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 286.99402, y: 29.232632, z: 217.9688}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 358296313}
+  - {fileID: 1913797390}
+  - {fileID: 641624647}
+  m_Father: {fileID: 95729281}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2049935846
 GameObject:
   m_ObjectHideFlags: 0
@@ -446994,6 +447285,7 @@ MonoBehaviour:
   highlight: {fileID: 2052239685}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &2052239685
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -448694,6 +448986,7 @@ MonoBehaviour:
   highlight: {fileID: 2057915147}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &2057915147
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -449646,6 +449939,7 @@ MonoBehaviour:
   highlight: {fileID: 2059786601}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &2059786601
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -454427,7 +454721,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.8084147
   m_Height: 13.138878
@@ -455857,6 +456151,7 @@ MonoBehaviour:
   highlight: {fileID: 2084239520}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &2084239520
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -456609,6 +456904,7 @@ MonoBehaviour:
   highlight: {fileID: 2087460926}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &2087460926
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -459206,6 +459502,7 @@ MonoBehaviour:
   highlight: {fileID: 2098420037}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &2098420037
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -460442,6 +460739,7 @@ MonoBehaviour:
   highlight: {fileID: 2103341385}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &2103341385
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -460774,7 +461072,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.1978931
   m_Height: 14.079989
@@ -462356,6 +462654,7 @@ MonoBehaviour:
   highlight: {fileID: 2110275126}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &2110275126
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -462833,7 +463132,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.8574345
   m_Height: 15.415993
@@ -463920,6 +464219,7 @@ MonoBehaviour:
   highlight: {fileID: 2116452103}
   equipmentSlot: -1
   readOnly: 0
+  warehouseItem: 0
 --- !u!114 &2116452103
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -465377,7 +465677,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.1771516
   m_Height: 13.542079
@@ -467706,7 +468006,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.6017167
   m_Height: 12.449296
@@ -468875,7 +469175,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 1.0852687
   m_Height: 12.568596
@@ -471175,6 +471475,18 @@ PrefabInstance:
       propertyPath: searchProgress
       value: 
       objectReference: {fileID: 538130090}
+    - target: {fileID: 4666591945631583275, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 297.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4666591945631583275, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 15.26
+      objectReference: {fileID: 0}
+    - target: {fileID: 4666591945631583275, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 18
+      objectReference: {fileID: 0}
     - target: {fileID: 5047883106895641546, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
       propertyPath: 'NetworkedBehaviours.Array.data[0]'
       value: 
@@ -471187,6 +471499,14 @@ PrefabInstance:
       propertyPath: bossHealth
       value: 
       objectReference: {fileID: 577551959}
+    - target: {fileID: 5826989197697940886, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
+      propertyPath: readInput
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5826989197697940886, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
+      propertyPath: movementCamera
+      value: 
+      objectReference: {fileID: 733532337}
     - target: {fileID: 6248199715445186006, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
       propertyPath: m_Name
       value: Valley Player Rig

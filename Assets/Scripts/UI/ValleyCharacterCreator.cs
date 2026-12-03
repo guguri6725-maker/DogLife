@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -14,79 +13,54 @@ namespace DogLife
         public Image portrait, wheel, valueGradient, swatch;
         public Slider brightness;
         public Button previous, next, back, dismiss, create;
+        public ValleyCharacterRoster roster;
+        public Button launcher;
+        public Text nickname;
+        public Graphic[] nicknameDecorations;
+        public MeshRenderer model;
+        public SpriteRenderer previewShadow;
+        public Camera previewCamera;
 
-        readonly List<GameObject> hidden = new List<GameObject>();
         MaterialPropertyBlock block;
         static ValleyCharacterCreator active;
         static int escapeFrame = -1;
-        public static bool BlocksSettingsShortcut => active || escapeFrame == Time.frameCount;
-        Button launcher;
-        Text nickname;
-        MeshRenderer model;
-        Camera previewCamera;
+        public static bool BlocksSettingsShortcut => active || escapeFrame == Time.frameCount || ValleyCharacterRoster.BlocksSettingsShortcut || ValleyLobbyInventoryWindow.BlocksSettingsShortcut || ValleyLobbySkillWindow.BlocksSettingsShortcut;
         Vector3 cameraPosition;
         float cameraFov;
         bool framed;
-        string originalName;
         ValleyCharacterCatalog catalog;
         int selected;
         float hue, saturation, value;
         RectTransform canvasRect;
         Vector2 lastSize;
 
-        public void Bind(Button button, Text label, MeshRenderer renderer, Camera camera)
+        // 창과 버튼 이벤트는 Hierarchy/Inspector에서 연결합니다. 여기서는 미리보기 상태만 준비합니다.
+        void Initialize()
         {
+            if (block != null) return;
             block = new MaterialPropertyBlock();
-            launcher = button;
-            nickname = label;
-            model = renderer;
-            previewCamera = camera;
-            canvasRect = (RectTransform)transform.parent;
-            originalName = label.text;
+            canvasRect = (RectTransform)transform;
             catalog = ValleyCharacterCatalog.Shared;
-            launcher.onClick.AddListener(Open);
-            previous.onClick.AddListener(() => Select(-1));
-            next.onClick.AddListener(() => Select(1));
-            dismiss.onClick.AddListener(Cancel);
-            back.onClick.AddListener(Cancel);
-            create.onClick.AddListener(Commit);
-            brightness.onValueChanged.AddListener(v => { value = v; RefreshColor(true); });
-            nameField.onValueChanged.AddListener(_ => ValidateDraft());
-            hexField.onValueChanged.AddListener(HexChanged);
-            hexField.onEndEdit.AddListener(text => {
-                if (ValleyCharacterProfile.TryColor(text, out var parsed))
-                    hexField.SetTextWithoutNotify("#" + ColorUtility.ToHtmlStringRGB(parsed));
-            });
-            RestoreProfile();
-            gameObject.SetActive(false);
-        }
-
-        void OnDestroy()
-        {
-            if (launcher) launcher.onClick.RemoveListener(Open);
         }
 
         public void Open()
         {
             if (active || ValleyShopWindow.BlocksSettingsShortcut || ValleyCustomLobbyWindow.IsOpen || GameSettingsWindow.IsOpen) return;
+            Initialize();
+            if (!roster || !roster.HasFreeSlot) return;
+            roster.SuspendForCreation();
             active = this;
-            hidden.Clear();
-            foreach (Transform child in canvasRect)
-            {
-                if (child == transform || !child.gameObject.activeSelf || !child.TryGetComponent<Graphic>(out _)) continue;
-                hidden.Add(child.gameObject);
-                child.gameObject.SetActive(false);
-            }
-            transform.SetAsLastSibling();
             gameObject.SetActive(true);
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
-            var saved = ValleyCharacterProfile.Load();
-            selected = catalog.IndexOf(saved?.characterId);
-            nameField.SetTextWithoutNotify(saved?.name ?? "");
-            ValleyCharacterProfile.TryColor(saved?.hex ?? ValleyCharacterProfile.DraftHex, out var color);
+            // 생성은 기존 캐릭터 편집과 구분해 새 이름과 기본 색상으로 시작합니다.
+            selected = 0;
+            nameField.SetTextWithoutNotify("");
+            ValleyCharacterProfile.TryColor(ValleyCharacterProfile.DraftHex, out var color);
             Color.RGBToHSV(color, out hue, out saturation, out value);
             RefreshType();
             RefreshColor(true);
+            // 저장된 캐릭터가 없어도 생성 중인 캐릭터는 미리 보여 줍니다.
+            SetPreviewVisible(true);
             if (previewCamera)
             {
                 cameraFov = previewCamera.fieldOfView;
@@ -126,6 +100,15 @@ namespace DogLife
             RefreshType();
             RefreshColor(false);
         }
+        public void PreviousCharacter() => Select(-1);
+        public void NextCharacter() => Select(1);
+        public void ChangeBrightness(float brightnessValue) { value = brightnessValue; RefreshColor(true); }
+        public void NameChanged(string _) => ValidateDraft();
+        public void FinishHex(string text)
+        {
+            if (ValleyCharacterProfile.TryColor(text, out var parsed))
+                hexField.SetTextWithoutNotify("#" + ColorUtility.ToHtmlStringRGB(parsed));
+        }
 
         void RefreshType()
         {
@@ -142,7 +125,7 @@ namespace DogLife
             RefreshColor(true);
         }
 
-        void HexChanged(string text)
+        public void HexChanged(string text)
         {
             if (ValleyCharacterProfile.TryColor(text, out var color))
             {
@@ -176,25 +159,47 @@ namespace DogLife
             create.interactable = validHex && !string.IsNullOrWhiteSpace(nameField.text);
         }
 
-        void RestoreProfile()
+        public void RestoreProfile()
         {
+            Initialize();
             var saved = ValleyCharacterProfile.Load();
             nickname.supportRichText = false;
-            nickname.text = saved?.name ?? originalName;
+            nickname.text = saved?.name ?? "";
+            // 이름 그룹의 활성 상태는 로비 창이 관리하므로 Graphic만 숨깁니다.
+            // 마지막 캐릭터 삭제와 새 캐릭터 생성 후에도 창 복귀 상태가 유지됩니다.
+            nickname.enabled = saved != null;
+            if (nicknameDecorations != null)
+                foreach (var decoration in nicknameDecorations)
+                    if (decoration) decoration.enabled = saved != null;
+            SetPreviewVisible(saved != null);
             ValleyCharacterProfile.TryColor(saved?.hex ?? ValleyCharacterProfile.OriginalHex, out var color);
             catalog.Apply(model, catalog.IndexOf(saved?.characterId), color, block);
         }
 
-        void Commit()
+        void SetPreviewVisible(bool visible)
+        {
+            // 플레이어 본체는 유지하고 로비 모델과 바닥 그림자만 함께 표시합니다.
+            if (model) model.enabled = visible;
+            if (previewShadow) previewShadow.enabled = visible;
+        }
+
+        public void Commit()
         {
             if (!create.interactable || !ValleyCharacterProfile.TryColor(hexField.text, out var color)) return;
-            new ValleyCharacterProfile {
+            var profile = new ValleyCharacterProfile {
                 name = nameField.text.Trim(), characterId = catalog.characters[selected].id, hex = ColorUtility.ToHtmlStringRGB(color)
-            }.Save();
+            };
+            if (!roster.TryCreate(profile)) { feedback.text = "캐릭터는 최대 4마리까지 생성할 수 있습니다."; return; }
             Cancel();
         }
 
         public void Cancel()
+        {
+            if (active != this) return;
+            CloseForNavigation();
+            roster.Open();
+        }
+        public void CloseForNavigation()
         {
             if (active != this) return;
             active = null;
@@ -205,8 +210,6 @@ namespace DogLife
                 previewCamera.fieldOfView = cameraFov;
             }
             framed = false;
-            foreach (var child in hidden) if (child) child.SetActive(true);
-            hidden.Clear();
             gameObject.SetActive(false);
             if (EventSystem.current && launcher) EventSystem.current.SetSelectedGameObject(launcher.gameObject);
         }

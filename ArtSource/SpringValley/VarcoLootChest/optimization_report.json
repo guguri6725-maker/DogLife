@@ -1,0 +1,47 @@
+{
+  "source_triangles_assembled": 250000,
+  "lod_triangles": [
+    {
+      "Body": 10398,
+      "Lid": 6000,
+      "Latch": 1200
+    },
+    {
+      "Body": 3998,
+      "Lid": 2399,
+      "Latch": 499
+    },
+    {
+      "Body": 1639,
+      "Lid": 899,
+      "Latch": 179
+    }
+  ],
+  "texture_atlases": [
+    "2048x2048 BaseColor",
+    "2048x2048 Normal"
+  ],
+  "renderers_per_lod": 3,
+  "materials": 1,
+  "blender_lid_open_degrees_x": -105,
+  "unity_lid_open_degrees_x": -105,
+  "unity_prefab": "Assets/Prefabs/Environment/SpringValley/SV_LootChest.prefab",
+  "unity_lid_pivot": "Chest_LidPivot",
+  "unity_latch_pivot": "Chest_LidPivot/Chest_LatchPivot",
+  "lod_totals": [17598, 6896, 2717],
+  "lod_screen_height_thresholds": [0.35, 0.13, 0.012],
+  "lod0_triangle_reduction_percent": 92.9608,
+  "box_colliders": 8,
+  "mesh_colliders": 0,
+  "size_metres": "approximately 1.34 wide x 0.91 deep x 0.85 high",
+  "verified": [
+    "Unity material and normal-map references on every LOD renderer",
+    "Closed and 105-degree open poses visually checked in Unity",
+    "LOD2 silhouette visually checked at close range",
+    "Open-lid vertical ray reaches the interior floor at y=0.08",
+    "All LOD renderers enabled and LODGroup restored before saving",
+    "Prefab root identity transform, closed lid, no missing references",
+    "SpringValley scene restored with no unsaved changes",
+    "Unity console has no warnings or errors"
+  ]
+}

@@ -13,6 +13,8 @@ namespace DogLife
         public static bool CanHit(CombatHealth target, Component attacker)
         {
             if (!target || (attacker && target.transform == attacker.transform)) return false;
+            var targetActor = Actor(target);
+            if (Active && targetActor && (!targetActor.Ready || targetActor.ReturningToLobby)) return false;
             return !target.player || (Active && Actor(target) && Actor(attacker) && Actor(target) != Actor(attacker));
         }
     }

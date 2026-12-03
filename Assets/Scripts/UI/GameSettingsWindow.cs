@@ -140,7 +140,12 @@ namespace DogLife
             if(ValleyNetworkRules.Active){ValleyFusionRoomService.Instance.LeaveRoom();return;}
             var scene = SceneManager.GetActiveScene().path;
             if (scene == ValleyFusionRoomService.LobbyScene) return;
-            if (scene == ValleyFusionRoomService.MatchScene) SceneManager.LoadSceneAsync(ValleyFusionRoomService.LobbyScene);
+            if (scene == ValleyFusionRoomService.MatchScene)
+            {
+                // 플레이어가 파괴되기 전에 현재 장비·가방을 출전 캐릭터에 돌려줍니다.
+                ValleyInventory.SaveSoloReturn();
+                SceneManager.LoadSceneAsync(ValleyFusionRoomService.LobbyScene);
+            }
             else SeasonLoadingScreen.Load("Assets/Scenes/Title.unity");
         }
         public void SelectLimit(int index)

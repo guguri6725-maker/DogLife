@@ -85,6 +85,7 @@ namespace DogLife
                     for(int row=0;row<3;row++)skin[i].SetRow(row,Vector4.LerpUnclamped(previous.GetRow(row),skin[i].GetRow(row),blend));
                 }
             }
+            ApplyCastAnticipationPose();
             bool eligible=footGrounding&&motor.Grounded&&!motor.IsDashing&&!motor.IsKnockedBack&&!dying
                 &&current!=Motion.Crouch&&current!=Motion.Stretch;
             var root=particleRenderer.transform;

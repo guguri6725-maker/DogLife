@@ -60,17 +60,22 @@ namespace DogLife
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetState() { Instance = null; consumedFrame = -1; }
-        void Awake() { if(ValleyNetworkRules.Local(this))Instance = this; }
+        void Awake() { if(!lobbyMode && ValleyNetworkRules.Local(this))Instance = this; }
         void Start()
         {
+            // 로비는 전용 창이 열림/닫힘을 관리하며 인게임 단축키를 등록하지 않습니다.
+            if (lobbyMode) { if (inventory) inventory.Changed += Refresh; return; }
             windowRoot.SetActive(false);
             dragGhost.gameObject.SetActive(false);
             if (tooltipGroup) tooltipGroup.alpha = 0;
             if (inventory) inventory.Changed += Refresh;
             Refresh();
+            InitializeSoloLoadout();
         }
         void Update()
         {
+            if (lobbyMode) return;
+            if (soloLoadoutInitialized && Time.unscaledTime >= nextLoadoutCache) CacheSoloLoadout();
             if(!ValleyNetworkRules.Local(this))return;
             // 실시간 소지품 창은 사망·연출 전환 시 닫아 이후 화면에 남지 않게 합니다.
             if (opened && ((health && health.Dead) || BossCinematicUI.Hidden || StoryBook.BlocksInput || SeasonLoadingScreen.IsLoading)) Close();
@@ -119,13 +124,15 @@ namespace DogLife
         public Vector2Int Footprint(string id)
         {
             if (IsPotion(id)) return Vector2Int.one;
-            return WeaponFootprint(inventory.FindInstance(id));
+            return WeaponFootprint(WarehouseEntry(id)?.weapon ?? inventory.FindInstance(id));
         }
         internal static Vector2Int WeaponFootprint(InventoryWeapon w)
         {
             if (!w) return Vector2Int.one;
             switch (w.weaponCategory)
             {
+                // 검도 활처럼 2×4칸을 사용하며 아이콘은 기존 비율로 가운데 표시합니다.
+                case InventoryWeapon.WeaponCategory.Sword: return new Vector2Int(2, 4);
                 case InventoryWeapon.WeaponCategory.Bow: return new Vector2Int(2, 4);
                 case InventoryWeapon.WeaponCategory.Axe: return new Vector2Int(2, 3);
                 case InventoryWeapon.WeaponCategory.Boomerang: return new Vector2Int(2, 2);
@@ -365,6 +372,7 @@ namespace DogLife
             if (damageText) damageText.text = inventory.EquippedWeapon ? inventory.EquippedWeapon.DamageLabel : "—";
             if (speedText && motor) speedText.text = motor.moveSpeed.ToString("0.#");
             if (capacityText) capacityText.text = used + " / " + columns * rows;
+            if (lobbyMode) RefreshWarehouse();
         }
         void RefreshHealth()
         {
@@ -376,7 +384,7 @@ namespace DogLife
         public void PaintIcon(RawImage icon, string id, Vector2 available)
         {
             bool potion = IsPotion(id);
-            var item = potion ? null : inventory.FindInstance(id);
+            var item = potion ? null : WarehouseEntry(id)?.weapon ?? inventory.FindInstance(id);
             PaintItemIcon(icon, item, potion, itemAtlas, available);
         }
         // 일반 가방과 시체 가방이 같은 아틀라스 크롭·비율을 사용합니다.
@@ -408,12 +416,19 @@ namespace DogLife
         }
         public string Badge(string id)
         {
+            var stored = WarehouseEntry(id);
+            if (stored != null) return stored.potions > 0 ? stored.potions.ToString() : "";
             var stack = FindPotionStack(id);
             return stack != null ? stack.count.ToString() : "";
         }
         public void Click(ValleyInventoryItem card, PointerEventData e)
         {
             if (e.dragging || string.IsNullOrEmpty(card.ItemId)) return;
+            if (lobbyMode && card.warehouseItem)
+            {
+                if (e.button == PointerEventData.InputButton.Right) { TakeWarehouseItem(card.ItemId, null); SaveLobbyItems(); }
+                return;
+            }
             if (IsPotion(card.ItemId))
             {
                 // 물약 우클릭도 장비처럼 장착/해제만 하며 회복으로 소모하지 않습니다.
@@ -423,6 +438,7 @@ namespace DogLife
                     if (slot >= 0) UnequipPotion(slot);
                     else EquipPotion(FirstFreePotionSlot(), card.ItemId);
                 }
+                if (lobbyMode) SaveLobbyItems();
                 return;
             }
             if (card.equipmentSlot >= 0)
@@ -433,6 +449,7 @@ namespace DogLife
             else if (e.button == PointerEventData.InputButton.Right || e.clickCount == 2)
                 EquipWeapon(FirstFreeWeaponSlot(), card.ItemId);
             Refresh();
+            if (lobbyMode) SaveLobbyItems();
         }
         public void UsePotion()
         {
@@ -486,12 +503,16 @@ namespace DogLife
         public void MoveDrag(PointerEventData e)
         {
             if (!dragged && !draggingCorpseItem) return;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform, e.position, null, out var p);
+            // 로비는 축소되는 레이아웃 좌표를, 인게임은 기존 Canvas 좌표를 사용합니다.
+            var dragSpace = lobbyMode ? (RectTransform)dragGhost.parent : (RectTransform)canvas.transform;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(dragSpace, e.position, null, out var p);
             dragGhost.anchoredPosition = p;
+            if (lobbyMode) UpdateLobbyPlacement(e.position);
         }
         public void Drop(PointerEventData e)
         {
             if (!dragged) return;
+            if (lobbyMode) { DropLobbyItem(e.position); EndDrag(); SaveLobbyItems(); return; }
             string id = draggingId;
             foreach (var slot in weaponSlots)
                 if (!IsPotion(id) && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)slot.transform, e.position, null))
@@ -508,7 +529,7 @@ namespace DogLife
             else if (OutsideInventory(e.position)) DropWorldItem(id);
             EndDrag();
         }
-        public void EndDrag() { dragged = null; draggingId = null; draggingCorpseItem = false; if (dragGhost) dragGhost.gameObject.SetActive(false); }
+        public void EndDrag() { dragged = null; draggingId = null; draggingCorpseItem = false; if (dragGhost) dragGhost.gameObject.SetActive(false); if (lobbyPlacement) lobbyPlacement.gameObject.SetActive(false); }
         public void ShowTooltip(string id)
         {
             if (!tooltip || !tooltipGroup || dragged || string.IsNullOrEmpty(id)) return;
@@ -519,7 +540,11 @@ namespace DogLife
             tooltipGroup.alpha = string.IsNullOrEmpty(tooltip.text) ? 0 : 1;
         }
         public void HideTooltip() { if (tooltipGroup) tooltipGroup.alpha = 0; }
-        void OnDisable() { if (opened) Close(); }
+        void OnDisable()
+        {
+            if (soloLoadoutInitialized) ValleyLoadoutSession.Commit();
+            if (lobbyMode) CloseLobbyItems(); else if (opened) Close();
+        }
         void OnDestroy() { if (inventory) inventory.Changed -= Refresh; if (Instance == this) Instance = null; }
     }
 }

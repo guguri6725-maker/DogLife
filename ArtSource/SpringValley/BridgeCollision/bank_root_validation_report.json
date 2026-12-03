@@ -1,0 +1,34 @@
+{
+  "scene": "Assets/Scenes/SpringValley/SpringValley.unity",
+  "object": "Spring landscape/Root bridge/Braided bank roots",
+  "collisionAsset": "Assets/Scenes/SpringValley/Geometry/BridgeCollision/SV_BridgeFittedBankRoots.fbx",
+  "changes": {
+    "disabledLegacyCapsules": 72,
+    "replacementMeshColliders": 1,
+    "triangles": 6032,
+    "continuousDeckUnchanged": true,
+    "walkingLaneClearWidth": 7.9,
+    "visualGeometryUnchanged": true
+  },
+  "validation": {
+    "corridor": {
+      "samples": 2145,
+      "missing": 0,
+      "blocks": 0,
+      "penetrations": 0,
+      "failures": [],
+      "enabledLegacyCapsules": 0,
+      "convex": false,
+      "trigger": false,
+      "triangles": 6032
+    },
+    "visibleSurface": {
+      "sampledVisibleTriangles": 5231,
+      "acceptanceToleranceMeters": 0.001,
+      "maximumSurfaceErrorMeters": 0.000234906067,
+      "passed": true
+    },
+    "sceneSaved": true,
+    "editorErrors": 0
+  }
+}

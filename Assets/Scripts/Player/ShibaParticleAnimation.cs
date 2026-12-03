@@ -28,6 +28,7 @@ namespace DogLife
             previousFrame=currentFrame=new Vector4(289,289,0,0);
             ScheduleStretch();
             ResetGrounding();
+            ResetCastAnticipation();
         }
         void ScheduleStretch()
         {
@@ -44,6 +45,7 @@ namespace DogLife
         public void BeginDeath()
         {
             if(dying)return;
+            ResetCastAnticipation();
             dying=true; deathTime=0; Select(Motion.Death);
         }
         // 미리 배치한 테스트 시체는 재생 첫 프레임부터 사망 동작의 마지막 자세를 씁니다.
@@ -57,6 +59,7 @@ namespace DogLife
             bool grounded, bool crouching, bool dashing, bool attacking, bool dead)
         {
             if(dead)BeginDeath();
+            AdvanceCastAnticipation(grounded, dashing, attacking, dead);
             // 올라타기는 보행 주기를 멈추고 네 발의 목표점을 순서대로 짚습니다.
             if(!dying && motor && motor.IsMantling)
             {
@@ -70,7 +73,7 @@ namespace DogLife
             else
             {
                 bool moving=speed>.12f;
-                bool available=grounded&&!dashing&&!attacking&&!crouching&&!moving;
+                bool available=grounded&&!dashing&&!attacking&&!crouching&&!moving&&!IsCastAnticipating;
                 if(!available)ScheduleStretch();
                 else stillTime+=dt;
                 Motion next=Motion.Rest;
@@ -83,6 +86,8 @@ namespace DogLife
                 }
                 else if(available && (current==Motion.Stretch || stillTime>=nextStretch))next=Motion.Stretch;
                 if(current==Motion.Stretch && elapsed>=4.3f){next=Motion.Rest;ScheduleStretch();}
+                // 시전 예고는 한 번만 재생하고, 끝나면 기존 보행 선택으로 돌아갑니다.
+                if(IsCastAnticipating)next=Motion.Rest;
                 // 점프·대시는 제공된 보행을 억지로 반복하지 않고 현재 자세를 유지합니다.
                 if(grounded&&!dashing)Select(next);
                 if(!grounded||dashing){Write(properties);return;}

@@ -21,7 +21,7 @@ namespace DogLife
         public static readonly List<ValleyNetworkActor> Players = new List<ValleyNetworkActor>();
         public static ValleyNetworkActor Local { get; private set; }
         public bool IsLocal => Object && Object.IsValid && Object.HasInputAuthority;
-        public bool Ready => Object && Object.IsValid;
+        public bool Ready => Object && Object.IsValid && LoadoutReady;
         public bool Applying { get; private set; }
         public CombatHealth Health => bag.health;
         public PlayerInventory Inventory => bag.inventory;
@@ -91,7 +91,8 @@ namespace DogLife
                 if (HasStateAuthority) { CharacterKind = kind; CharacterColor = rgb + 1; }
                 else RPC_SetCharacter(kind, rgb);
             }
-            motor.readInput = IsLocal; bag.weapons.readInput = IsLocal;
+            // 출전 소지품이 방장에게 승인되기 전에는 조작을 열지 않습니다.
+            motor.readInput = false; bag.weapons.readInput = false;
             body.isKinematic = !IsLocal;
             if (!IsLocal) { motor.movementCamera = null; bag.weapons.aimCamera = null; }
             foreach (var camera in GetComponentsInChildren<Camera>(true)) camera.enabled = false;
@@ -121,20 +122,22 @@ namespace DogLife
             }
             else { motor.transform.position = Position; body.position = Position; }
             receivedPosition = Position; lastMoveAt = Time.unscaledTime;
+            if (IsLocal && ValleyFusionRoomService.Instance) ValleyFusionRoomService.Instance.BeginLocalLoadout(this);
         }
         public override void Despawned(NetworkRunner runner, bool hasState)
         { Players.Remove(this); if (Local == this) Local = null; }
         void OnDestroy() { Players.Remove(this); if (Local == this) Local = null; }
         public bool Request(Command command, string id = "", string second = "", int x = 0, int y = 0)
         {
-            if (!Ready || Applying) return false;
+            if (Applying) return false;
+            if (!Ready || ReturningToLobby) return true;
             if (IsLocal && !Health.Dead) RPC_Command(command, id ?? "", second ?? "", x, y);
             return true;
         }
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
         void RPC_Command(Command command, string id, string second, int x, int y)
         {
-            if (Health.Dead || id.Length > 64 || second.Length > 64) return;
+            if (!LoadoutReady || ReturningToLobby || Health.Dead || id.Length > 64 || second.Length > 64) return;
             if (Time.unscaledTime - lastCommandAt >= 1) { lastCommandAt = Time.unscaledTime; commandsThisSecond = 0; }
             if (++commandsThisSecond > 60) return;
             Applying = true;
@@ -184,7 +187,7 @@ namespace DogLife
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority, Channel = RpcChannel.Unreliable, TickAligned = false)]
         void RPC_Movement(Vector3 position, Vector3 facing, Vector3 aim, Vector3 velocity, Vector2 move, int flags)
         {
-            if (Health.Dead || !Finite(position) || !Finite(aim) || !Finite(facing) || !Finite(velocity)) return;
+            if (!LoadoutReady || ReturningToLobby || Health.Dead || !Finite(position) || !Finite(aim) || !Finite(facing) || !Finite(velocity)) return;
             float now = Time.unscaledTime, elapsed = Mathf.Clamp(now - lastMoveAt, .01f, .35f);
             bool dash = (flags & 2) != 0;
             if (dash && (PoseFlags & 2) == 0)
@@ -219,7 +222,8 @@ namespace DogLife
         {
             if (!Ready) return;
             RefreshCharacter();
-            if (IsLocal && !Health.Dead && Time.unscaledTime >= nextSend)
+            UpdateLoadoutInput();
+            if (IsLocal && !ReturningToLobby && !Health.Dead && Time.unscaledTime >= nextSend)
             {
                 nextSend = Time.unscaledTime + .05f; bag.weapons.RefreshAimDirection();
                 RPC_Movement(motor.transform.position, motor.Facing, bag.weapons.AimPoint, body.linearVelocity,
@@ -245,7 +249,12 @@ namespace DogLife
                 {
                     var bytes = new byte[BagLength]; for (int i = 0; i < bytes.Length; i++) bytes[i] = BagBytes[i];
                     Applying = true;
-                    try { bag.ApplyNetworkSnapshot(ReadBag(bytes)); appliedRevision = BagRevision; corpse.RefreshNetworkContents(); }
+                    try
+                    {
+                        string json = ReadBag(bytes);
+                        bag.ApplyNetworkSnapshot(json); appliedRevision = BagRevision; corpse.RefreshNetworkContents();
+                        if (IsLocal && !ReturningToLobby) ValleyLoadoutSession.Confirm(json);
+                    }
                     finally { Applying = false; }
                 }
             }
@@ -275,7 +284,9 @@ namespace DogLife
 
         void PublishBag()
         {
+            if (!LoadoutReady) return;
             string json = bag.CaptureNetworkSnapshot(); if (json == lastBag) return;
+            if (IsLocal && !ReturningToLobby) ValleyLoadoutSession.Confirm(json);
             var bytes = Encoding.UTF8.GetBytes(json);
             if (bytes.Length > BagBytes.Length)
             {

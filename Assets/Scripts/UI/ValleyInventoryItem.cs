@@ -15,6 +15,7 @@ namespace DogLife
         public Image highlight;
         public int equipmentSlot = -1;
         public bool readOnly;
+        public bool warehouseItem;
         public string ItemId { get; private set; }
         public void Bind(string id)
         {

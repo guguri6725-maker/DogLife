@@ -41,6 +41,8 @@ namespace DogLife
             spawned.Remove(player);
             if (!obj) return;
             var actor = obj.GetComponent<ValleyNetworkActor>();
+            // 연결이 갑자기 끝나도 복귀한 소지품이 남은 시체에 중복되지 않게 정리합니다.
+            if (actor && actor.Ready) actor.SealReturnLoadout();
             if (actor && actor.Health.Dead) obj.RemoveInputAuthority();
             else runner.Despawn(obj);
         }
