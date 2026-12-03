@@ -11,16 +11,14 @@ namespace DogLife
         public CombatHealth health;
         public BasicWeaponCombat combat;
         public ValleyPotionUse potionUse;
-        public KeyCode previewKey = KeyCode.Q;
         [Tooltip("플레이 중 체크하면 Q와 같은 동작을 한 번 미리 봅니다.")]
         public bool playOnce;
 
         void Update()
         {
-            bool requested = playOnce;
+            if (!playOnce) return;
             playOnce = false;
-            if (Input.GetKeyDown(previewKey)) requested = true;
-            if (requested) TryPreview();
+            TryPreview();
         }
 
         public bool TryPreview()

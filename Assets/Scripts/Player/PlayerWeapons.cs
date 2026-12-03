@@ -99,6 +99,7 @@ namespace DogLife
         }
         public event System.Action Attacked;
         PlayerMotor motor;
+        ValleySplitBlades splitBlades;
         ValleyPotionUse potionUse;
         BasicWeaponCombat attackCombo;
         PlayerInventory inventory;
@@ -123,7 +124,11 @@ namespace DogLife
                 }
             }
         }
-        void Start() { if (!aimCamera && ValleyNetworkRules.Local(this)) aimCamera = Camera.main; }
+        void Start()
+        {
+            splitBlades = GetComponent<ValleySplitBlades>();
+            if (!aimCamera && ValleyNetworkRules.Local(this)) aimCamera = Camera.main;
+        }
         void Update()
         {
             if (!ValleyNetworkRules.Local(this)) return;
@@ -133,6 +138,7 @@ namespace DogLife
             RefreshAimDirection();
             // 물약을 들고 있을 때 좌클릭은 마시기만 처리하고 무기 공격을 함께 내보내지 않습니다.
             if (potionUse && potionUse.IsHolding) return;
+            if (splitBlades && splitBlades.HandleInput()) return;
             if (attackCombo && attackCombo.Ready && Input.GetMouseButtonDown(0)) attackCombo.PressAttack();
             if(attackCombo&&Input.GetMouseButtonUp(0))attackCombo.ReleaseAttack();
         }

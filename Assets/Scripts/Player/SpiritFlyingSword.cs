@@ -27,8 +27,11 @@ namespace DogLife
         }
 
         Vector3 Right => Vector3.Cross(Vector3.up, owner.SwordFacing);
-        Vector3 Home => owner.SwordCentre + Right * 1.32f + owner.SwordFacing * .43f + Vector3.up * .28f;
-        Quaternion RestRotation => Quaternion.LookRotation(owner.SwordFacing) * Quaternion.Euler(-12f, 0f, 70f);
+        internal static Vector3 RestCentre(PlayerSpiritVisual spirit, Vector3 heading) => spirit.SwordCentre
+            + Vector3.Cross(Vector3.up, heading) * 1.32f + heading * .43f + Vector3.up * .28f;
+        internal static Quaternion RestPose(Vector3 facing) => Quaternion.LookRotation(facing) * Quaternion.Euler(-12f, 0f, 70f);
+        Vector3 Home => RestCentre(owner, owner.RestingSwordFacing);
+        Quaternion RestRotation => RestPose(owner.RestingSwordFacing);
 
         internal void ShowEquipped(PlayerSpiritVisual spirit)
         {
@@ -37,7 +40,7 @@ namespace DogLife
             // 공격 시작 위치에 같은 검을 띄워 두고 다음 공격으로 그대로 이어 갑니다.
             gameObject.SetActive(true);
             visibility = 1f;
-            transform.localScale = authoredScale;
+            transform.localScale = authoredScale * owner.RestingSwordSize;
             trail = null;
             tracing = releasing = targetSecond = false;
             targetStage = -1;
@@ -139,7 +142,8 @@ namespace DogLife
             if (!owner || !owner.isActiveAndEnabled) { Stow(); return; }
             // 공격 종료 뒤에는 작아져 사라지지 않고 원래 대기 위치로 돌아옵니다.
             visibility = Mathf.MoveTowards(visibility, 1f, Time.deltaTime * 14f);
-            transform.localScale = authoredScale * visibility;
+            float size = targetStage < 0 && !tracing ? owner.RestingSwordSize : 1;
+            transform.localScale = authoredScale * (visibility * size);
             var scale = transform.lossyScale;
             if (tracing)
             {
@@ -189,8 +193,9 @@ namespace DogLife
             float u = Mathf.SmoothStep(0f, 1f, (Time.time - flightStarted) / flightDuration);
             // Carry the blade's centre around the spirit; turning about the grip would sweep it through the body.
             float bow = 4f * u * (1f - u) * Mathf.Min(1f, Vector3.Distance(start, destination));
+            var arcFacing = targetStage < 0 ? owner.RestingSwordFacing : owner.SwordFacing;
             var middle = Vector3.Lerp(start, destination, u)
-                + (owner.SwordFacing * .52f + Right * .21f + Vector3.up * .25f) * bow;
+                + (arcFacing * .52f + Vector3.Cross(Vector3.up, arcFacing) * .21f + Vector3.up * .25f) * bow;
             var turn = Quaternion.Slerp(flightStartRotation, rotation, u);
             transform.SetPositionAndRotation(middle - turn * Vector3.Scale(scale, middleLocal), turn);
         }

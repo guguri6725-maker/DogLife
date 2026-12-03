@@ -28,6 +28,7 @@ namespace DogLife
         MaterialPropertyBlock particleProperties;
         Material swordSweep;
         SpiritFlyingSword flyingSword;
+        ValleySplitBlades splitBlades;
         static readonly int Motion = Shader.PropertyToID("_Motion");
         static readonly int Response = Shader.PropertyToID("_Response");
         static readonly int Glide = Shader.PropertyToID("_Glide");
@@ -57,6 +58,7 @@ namespace DogLife
             ValleyCharacterProfile.ApplySaved(particleBody, particleProperties);
             restingBounds = particleBody.localBounds;
             motor = GetComponent<PlayerMotor>();
+            splitBlades = GetComponent<ValleySplitBlades>();
             body = GetComponent<Rigidbody>();
             capsule = GetComponent<CapsuleCollider>();
             combat = GetComponent<BasicWeaponCombat>();
@@ -193,6 +195,8 @@ namespace DogLife
         internal Material GrainMaterial => sparks.GetComponent<ParticleSystemRenderer>().sharedMaterial;
         internal Vector3 SwordCentre => capsule.bounds.center;
         internal Vector3 SwordFacing => motor.Facing;
+        internal Vector3 RestingSwordFacing => splitBlades ? splitBlades.MouseHeading : SwordFacing;
+        internal float RestingSwordSize => splitBlades ? splitBlades.EquippedSize : 1;
         internal float SwordFloor => capsule.bounds.min.y;
 
         internal SpiritSwordCut Cut(Vector3 direction, float reach, int stage, bool second)
@@ -220,6 +224,7 @@ namespace DogLife
             // 공격에 쓰던 프리팹 한 개를 대기 중에도 재사용하며 교체·해제·사망 때 숨깁니다.
             var equipped = inventory.EquippedWeapon;
             bool showSword = equipped && equipped.weaponCategory == InventoryWeapon.WeaponCategory.Sword
+                && !(splitBlades && splitBlades.OwnsSwordVisual)
                 && !(potionUse && potionUse.IsHolding)
                 && combat.isActiveAndEnabled && motor.isActiveAndEnabled
                 && !motor.IsDashing && !motor.IsKnockedBack && !(health && health.Dead);

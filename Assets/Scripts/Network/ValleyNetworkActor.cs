@@ -29,6 +29,7 @@ namespace DogLife
         [Networked] public Vector3 Position { get; set; }
         [Networked] public Vector3 Facing { get; set; }
         [Networked] public Vector3 Aim { get; set; }
+        [Networked] public Vector3 AimForward { get; set; }
         [Networked] public Vector3 Velocity { get; set; }
         [Networked] public Vector2 Move { get; set; }
         [Networked] public float HitPoints { get; set; }
@@ -42,13 +43,18 @@ namespace DogLife
         // Zero is the unconfigured state. Packed RGB is offset by one so black is a valid choice.
         [Networked] public int CharacterColor { get; set; }
         [Networked] public int CharacterKind { get; set; }
+        [Networked] public ValleyActiveSkills ActiveSkills { get; set; }
         PlayerSpiritVisual characterVisual;
         int appliedColor = -1, appliedKind = -1;
 
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer)]
-        void RPC_SetCharacter(int kind, int rgb)
+        void RPC_SetCharacter(int kind, int rgb, ValleyActiveSkills skills) => SetCharacter(kind, rgb, skills);
+
+        void SetCharacter(int kind, int rgb, ValleyActiveSkills skills)
         {
+            if (CharacterColor != 0) return;
             CharacterKind = Mathf.Clamp(kind, 0, ValleyCharacterCatalog.Shared.characters.Length - 1);
+            ActiveSkills = skills.ForCharacter(ValleyCharacterCatalog.Shared.characters[CharacterKind].id);
             CharacterColor = (rgb & 0xffffff) + 1;
         }
 
@@ -88,8 +94,9 @@ namespace DogLife
                 var profile = ValleyCharacterProfile.Load();
                 int rgb = profile == null ? 0xAB6630 : Convert.ToInt32(profile.hex.TrimStart('#'), 16);
                 int kind = ValleyCharacterCatalog.Shared.IndexOf(profile?.characterId);
-                if (HasStateAuthority) { CharacterKind = kind; CharacterColor = rgb + 1; }
-                else RPC_SetCharacter(kind, rgb);
+                var skills = ValleyActiveSkills.Load(profile);
+                if (HasStateAuthority) SetCharacter(kind, rgb, skills);
+                else RPC_SetCharacter(kind, rgb, skills);
             }
             // 출전 소지품이 방장에게 승인되기 전에는 조작을 열지 않습니다.
             motor.readInput = false; bag.weapons.readInput = false;
@@ -185,9 +192,9 @@ namespace DogLife
         }
         // 이동은 소유자에서 즉시 반응하고 방장은 시간당 이동 거리와 대시 쿨타임을 검사합니다.
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority, Channel = RpcChannel.Unreliable, TickAligned = false)]
-        void RPC_Movement(Vector3 position, Vector3 facing, Vector3 aim, Vector3 velocity, Vector2 move, int flags)
+        void RPC_Movement(Vector3 position, Vector3 facing, Vector3 aim, Vector3 aimForward, Vector3 velocity, Vector2 move, int flags)
         {
-            if (!LoadoutReady || ReturningToLobby || Health.Dead || !Finite(position) || !Finite(aim) || !Finite(facing) || !Finite(velocity)) return;
+            if (!LoadoutReady || ReturningToLobby || Health.Dead || !Finite(position) || !Finite(aim) || !Finite(aimForward) || !Finite(facing) || !Finite(velocity)) return;
             float now = Time.unscaledTime, elapsed = Mathf.Clamp(now - lastMoveAt, .01f, .35f);
             bool dash = (flags & 2) != 0;
             if (dash && (PoseFlags & 2) == 0)
@@ -198,6 +205,7 @@ namespace DogLife
             float maximum = Mathf.Max(motor.moveSpeed, motor.dashSpeed) * elapsed + 1.2f;
             if ((position - receivedPosition).sqrMagnitude > maximum * maximum) { RPC_Correct(Position); return; }
             Position = receivedPosition = position; Facing = facing.normalized; Aim = aim;
+            AimForward = aimForward.normalized;
             Velocity = Vector3.ClampMagnitude(velocity, motor.dashSpeed + 15); Move = Vector2.ClampMagnitude(move, 1);
             PoseFlags = flags & 7; DashCooldown = Mathf.Max(0, nextDashAllowed - now); lastMoveAt = now;
         }
@@ -226,7 +234,7 @@ namespace DogLife
             if (IsLocal && !ReturningToLobby && !Health.Dead && Time.unscaledTime >= nextSend)
             {
                 nextSend = Time.unscaledTime + .05f; bag.weapons.RefreshAimDirection();
-                RPC_Movement(motor.transform.position, motor.Facing, bag.weapons.AimPoint, body.linearVelocity,
+                RPC_Movement(motor.transform.position, motor.Facing, bag.weapons.AimPoint, bag.weapons.WeaponAimRay.direction, body.linearVelocity,
                     motor.MoveInput, (motor.Grounded ? 1 : 0) | (motor.IsDashing ? 2 : 0) | (motor.Crouching ? 4 : 0));
             }
             if (!IsLocal && !died)

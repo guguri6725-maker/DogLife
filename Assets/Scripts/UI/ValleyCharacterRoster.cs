@@ -157,6 +157,7 @@ namespace DogLife
             if (!opened || pendingDelete < 0 || pendingDelete >= data.characters.Length
                 || !ReferenceEquals(data.characters[pendingDelete], pendingProfile)) { CancelDelete(); return; }
             int removed = pendingDelete;
+            ValleyActiveSkills.Forget(pendingProfile.inventoryId);
             var remaining = new ValleyCharacterProfile[data.characters.Length - 1];
             Array.Copy(data.characters, 0, remaining, 0, removed);
             Array.Copy(data.characters, removed + 1, remaining, removed, remaining.Length - removed);

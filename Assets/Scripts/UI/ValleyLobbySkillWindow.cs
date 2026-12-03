@@ -14,6 +14,7 @@ namespace DogLife
         {
             public Text levelLabel;
             public ValleyLobbyButtonFeedback feedback;
+            public ValleyActiveSkill skill;
             [Min(2)] public int previewLevel = 2;
         }
 
@@ -30,6 +31,11 @@ namespace DogLife
         public GameObject ownSkillContent;
         public ValleyInheritedSkillCollection inheritedCollection;
         public Button rebirthButton, equipButton;
+        public Text equipLabel, qSlotLabel, eSlotLabel;
+        public GameObject splitBladeTitle;
+        ValleyCharacterProfile profile;
+        ValleyActiveSkills equipped;
+        int selectedSlot;
         bool[] previousVisibility;
         MaterialPropertyBlock previewTint;
         bool opened, inherited;
@@ -63,7 +69,10 @@ namespace DogLife
 
         void RefreshCharacter()
         {
-            var profile = ValleyCharacterProfile.Load();
+            profile = ValleyCharacterProfile.Load();
+            equipped = ValleyActiveSkills.Load(profile);
+            bool showSplit = profile != null && ValleyActiveSkills.Available(ValleyActiveSkill.SplitBlades, profile.characterId);
+            if (splitBladeTitle) splitBladeTitle.SetActive(showSplit);
             bool hasCharacter = profile != null;
             var catalog = ValleyCharacterCatalog.Shared;
             string displayName = hasCharacter && catalog && catalog.characters.Length > 0
@@ -86,7 +95,6 @@ namespace DogLife
             if (resetLevel) resetLevel.text = "Lv." + CharacterMaxLevel + "  →  Lv.1";
             // 스킬/경험치 저장 시스템 연결 전에는 시안이 실제 캐릭터나 저장 데이터를 변경하지 않습니다.
             if (rebirthButton) rebirthButton.interactable = false;
-            if (equipButton) equipButton.interactable = false;
         }
 
         public void ShowOwnSkills()
@@ -117,8 +125,47 @@ namespace DogLife
             ClearSelection();
         }
 
+        public void SelectActiveSlot(int slot)
+        {
+            if (slot != 0 && slot != 1) return;
+            selectedSlot = slot;
+            RefreshEquip();
+            ClearSelection();
+        }
+
+        ValleyActiveSkill SelectedSkill => !inherited && cards != null && selected >= 0 && selected < cards.Length
+            && cards[selected] != null ? cards[selected].skill : ValleyActiveSkill.None;
+
+        public void EquipSelected()
+        {
+            if (profile == null || !ValleyActiveSkills.Available(SelectedSkill, profile.characterId)) return;
+            var skill = SelectedSkill;
+            equipped.Assign(selectedSlot, equipped.At(selectedSlot) == skill ? ValleyActiveSkill.None : skill);
+            equipped.Save(profile);
+            RefreshEquip();
+            ClearSelection();
+        }
+
+        void RefreshEquip()
+        {
+            string key = selectedSlot == 0 ? "Q" : "E";
+            bool available = profile != null && ValleyActiveSkills.Available(SelectedSkill, profile.characterId);
+            if (equipButton) equipButton.interactable = available;
+            if (equipLabel) equipLabel.text = available && equipped.At(selectedSlot) == SelectedSkill ? key + "에서 해제" : key + "에 장착";
+            PaintSlot(qSlotLabel, "Q", equipped.q, selectedSlot == 0);
+            PaintSlot(eSlotLabel, "E", equipped.e, selectedSlot == 1);
+        }
+
+        static void PaintSlot(Text label, string key, ValleyActiveSkill skill, bool chosen)
+        {
+            if (!label) return;
+            label.text = key + "\n" + (skill == ValleyActiveSkill.None ? "빈 칸" : ValleyActiveSkills.Label(skill));
+            label.color = chosen ? new Color(1f, .85f, .53f) : new Color(.84f, .80f, .74f);
+        }
+
         void RefreshCards()
         {
+            RefreshEquip();
             if (ownTab) ownTab.SetEmphasis(!inherited);
             if (inheritedTab) inheritedTab.SetEmphasis(inherited);
             if (cards == null || cards.Length == 0) return;

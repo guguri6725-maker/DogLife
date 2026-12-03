@@ -1,0 +1,61 @@
+using System;
+using Fusion;
+using UnityEngine;
+
+namespace DogLife
+{
+    public enum ValleyActiveSkill { None, SplitBlades }
+
+    [Serializable]
+    public struct ValleyActiveSkills : INetworkStruct
+    {
+        public ValleyActiveSkill q, e;
+
+        public ValleyActiveSkill At(int slot) => slot == 0 ? q : slot == 1 ? e : ValleyActiveSkill.None;
+        public int SlotOf(ValleyActiveSkill skill) => skill == ValleyActiveSkill.None ? -1 : q == skill ? 0 : e == skill ? 1 : -1;
+        public static bool Available(ValleyActiveSkill skill, string characterId) =>
+            skill == ValleyActiveSkill.SplitBlades && (characterId == "shiba" || string.IsNullOrEmpty(characterId));
+        public static string Label(ValleyActiveSkill skill) => skill == ValleyActiveSkill.SplitBlades ? "분열검" : "";
+        public static bool Pressed(int slot) => slot == 0 ? Input.GetKeyDown(KeyCode.Q) : slot == 1 && Input.GetKeyDown(KeyCode.E);
+
+        public void Assign(int slot, ValleyActiveSkill skill)
+        {
+            if (slot != 0 && slot != 1) return;
+            if (slot == 0)
+            {
+                if (skill != ValleyActiveSkill.None && e == skill) e = q;
+                q = skill;
+            }
+            else
+            {
+                if (skill != ValleyActiveSkill.None && q == skill) q = e;
+                e = skill;
+            }
+        }
+
+        public ValleyActiveSkills ForCharacter(string characterId) => new ValleyActiveSkills {
+            q = Available(q, characterId) ? q : ValleyActiveSkill.None,
+            e = e != q && Available(e, characterId) ? e : ValleyActiveSkill.None
+        };
+
+        static string Key(string id) => "SpringValley.ActiveSkills.v1." + id;
+        public static ValleyActiveSkills Load(ValleyCharacterProfile profile)
+        {
+            if (profile == null || string.IsNullOrEmpty(profile.inventoryId)) return default;
+            string json = PlayerPrefs.GetString(Key(profile.inventoryId), "");
+            if (json.Length == 0) return default;
+            try { return JsonUtility.FromJson<ValleyActiveSkills>(json).ForCharacter(profile.characterId); }
+            catch (ArgumentException) { return default; }
+        }
+
+        public void Save(ValleyCharacterProfile profile)
+        {
+            if (profile == null) return;
+            if (string.IsNullOrEmpty(profile.inventoryId)) profile.Save();
+            PlayerPrefs.SetString(Key(profile.inventoryId), JsonUtility.ToJson(ForCharacter(profile.characterId)));
+            PlayerPrefs.Save();
+        }
+
+        public static void Forget(string id) { if (!string.IsNullOrEmpty(id)) PlayerPrefs.DeleteKey(Key(id)); }
+    }
+}

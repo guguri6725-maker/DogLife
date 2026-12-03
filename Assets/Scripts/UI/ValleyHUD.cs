@@ -25,6 +25,9 @@ namespace DogLife
         public ValleyInventory itemPresentation;
         public ValleyPotionUse potionUse;
         public CanvasGroup weaponOneGroup, weaponTwoGroup;
+        public Text qSkill, eSkill;
+        ValleySplitBlades splitBlades;
+        ValleyActiveSkills displayedSkills;
         // 십자 모양과 중앙 배치는 Hierarchy에 두고 게임 조작 중에만 표시합니다.
         public GameObject crosshair;
         [Header("보스")]
@@ -53,6 +56,7 @@ namespace DogLife
 
         void Awake()
         {
+            if (motor) splitBlades = motor.GetComponent<ValleySplitBlades>();
             // 지도는 Hierarchy의 별도 오버레이로 표시하며 기본 미니맵 크기는 유지합니다.
             if (mapOverlayGroup) mapOverlayGroup.alpha = 0;
             // 원본 머티리얼을 오염시키지 않고 HUD 인스턴스만 출렁이게 합니다.
@@ -120,6 +124,13 @@ namespace DogLife
                 lastPotions[slot] = count;
             }
             UpdateWeapons();
+            if (splitBlades)
+            {
+                var skills = splitBlades.EquippedSkills;
+                if (skills.q != displayedSkills.q && qSkill) qSkill.text = ValleyActiveSkills.Label(skills.q);
+                if (skills.e != displayedSkills.e && eSkill) eSkill.text = ValleyActiveSkills.Label(skills.e);
+                displayedSkills = skills;
+            }
             float dash = motor ? motor.DashRemaining : 0;
             if (dashGroup) dashGroup.alpha = Mathf.MoveTowards(dashGroup.alpha, dash > 0 ? 1 : 0, dt * 8);
             int tenth = Mathf.CeilToInt(dash * 10);
