@@ -1,0 +1,109 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DogLife
+{
+    public sealed partial class ValleyWhirlwindPreview
+    {
+        [Header("회전 검 적중")]
+        [SerializeField, Min(.05f)] float hitRadius = .22f;
+        [SerializeField, Min(0)] float damageScale = 1f;
+        readonly Collider[] hitBuffer = new Collider[64];
+        readonly Dictionary<CombatHealth, float> nextHitAngle = new Dictionary<CombatHealth, float>();
+        InventoryWeapon castWeapon;
+        Vector3 previousDamageCentre;
+        float castDamage;
+        static readonly Color HitTint = new Color(1, .85f, .58f);
+
+        void BeginDamage()
+        {
+            castWeapon = inventory.EquippedWeapon;
+            castDamage = castWeapon.damage * damageScale
+                * (castPreview.combat ? castPreview.combat.KarmaDamageMultiplier : 1);
+            previousDamageCentre = OrbitCentre;
+            nextHitAngle.Clear();
+        }
+
+        void UpdateDamage(float previousElapsed)
+        {
+            Vector3 previousCentre = previousDamageCentre, centre = OrbitCentre;
+            previousDamageCentre = centre;
+            float launch = castDuration * .75f, finish = castDuration + spinDuration;
+            if (!castWeapon || !ValleyNetworkRules.CanDamage || elapsed <= previousElapsed
+                || elapsed < launch || previousElapsed >= finish) return;
+
+            float from = Mathf.Max(previousElapsed, launch), to = Mathf.Min(elapsed, finish);
+            Vector3 start = Vector3.Lerp(previousCentre, centre, Mathf.InverseLerp(previousElapsed, elapsed, from));
+            Vector3 end = Vector3.Lerp(previousCentre, centre, Mathf.InverseLerp(previousElapsed, elapsed, to));
+            float first = SweepAngle(from - launch), last = SweepAngle(to - launch);
+            float radius = Mathf.Max(.05f, hitRadius);
+            float bladeLength = Scaled(tipLocal - gripLocal).magnitude;
+            // 회전과 이동을 함께 잘게 나눠 빠른 검 끝이나 대시가 적 사이를 건너뛰지 않게 합니다.
+            // 순간이동만 이전 위치와 연결하지 않습니다. 일반 대시의 프레임 이동은 그대로 추적합니다.
+            if ((end - start).sqrMagnitude > 144f) start = end;
+            float travel = (last - first) * Mathf.Deg2Rad * (gripRadius + bladeLength) + Vector3.Distance(start, end);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(travel / (radius * .6f)));
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps, angle = Mathf.Lerp(first, last, t);
+                Vector3 origin = Vector3.Lerp(start, end, t);
+                Vector3 outward = Radial(120 + angle);
+                Vector3 grip = origin + outward * gripRadius;
+                Vector3 tip = grip + OutwardRotation(outward) * Scaled(tipLocal - gripLocal);
+                DamageBlade(origin, grip, tip, radius, angle);
+            }
+        }
+
+        void DamageBlade(Vector3 origin, Vector3 grip, Vector3 tip, float radius, float angle)
+        {
+            int count = Physics.OverlapCapsuleNonAlloc(grip, tip, radius, hitBuffer, ~0, QueryTriggerInteraction.Collide);
+            var hits = count == hitBuffer.Length
+                ? Physics.OverlapCapsule(grip, tip, radius, ~0, QueryTriggerInteraction.Collide) : hitBuffer;
+            if (hits != hitBuffer) count = hits.Length;
+            for (int i = 0; i < count; i++)
+            {
+                var collider = hits[i];
+                if (!MonsterHurtbox.Accepts(collider)) continue;
+                var target = collider.GetComponentInParent<CombatHealth>();
+                if (!ValleyNetworkRules.CanHit(target, this) || target == castPreview.health || target.Dead) continue;
+                if (nextHitAngle.TryGetValue(target, out float next) && angle < next) continue;
+
+                Vector3 segment = tip - grip;
+                float t = Mathf.Clamp01(Vector3.Dot(collider.bounds.center - grip, segment) / Mathf.Max(.0001f, segment.sqrMagnitude));
+                Vector3 onBlade = grip + segment * t;
+                Vector3 contact = collider.ClosestPoint(onBlade);
+                if ((contact - onBlade).sqrMagnitude < .000001f) contact = collider.ClosestPoint(origin);
+                Vector3 direction = contact - origin;
+                // 기본 검 공격과 같은 장애물 레이어를 검사해 벽 너머의 적을 맞히지 않습니다.
+                if (direction.sqrMagnitude > .0001f
+                    && Physics.Raycast(origin, direction.normalized, out var wall, direction.magnitude, 1 << 8, QueryTriggerInteraction.Ignore)
+                    && wall.collider.GetComponentInParent<CombatHealth>() != target) continue;
+
+                // 전체 적 무적시간이 아닌 이 시전의 회전각으로만 중복 타격을 막습니다.
+                // 0/360도 경계에 걸친 적이나 여러 콜라이더를 가진 적도 한 번만 맞습니다.
+                nextHitAngle[target] = angle + 360f;
+                // 실제 명중은 기본 검과 같은 카메라 반동을 사용하며, 연타 간격은 PlayerCamera가 제한합니다.
+                if (!CombatFeedback.DealDamage(target, castDamage, contact, direction, .7f, transform,
+                    HitTint, hitSlow: false, cameraFeedback: true)) continue;
+                GameAudio.WeaponHit(castWeapon, contact);
+                if (ValleyNetworkRules.Active && actor && actor.HasStateAuthority) actor.ReportWhirlwindHit(contact);
+                if (target.Dead)
+                {
+                    var karma = GetComponent<PlayerKarma>();
+                    if (karma) karma.RecordDefeat(target, castWeapon);
+                }
+            }
+        }
+
+        void EndDamage()
+        {
+            castWeapon = null;
+            nextHitAngle.Clear();
+        }
+
+        internal void ReplayHitSound(Vector3 point)
+        {
+            if (inventory) GameAudio.WeaponHit(castWeapon ? castWeapon : inventory.EquippedWeapon, point);
+        }
+    }
+}

@@ -1,0 +1,48 @@
+{
+  "source": "Glowing Golden Panda-ee526bf9b24e0b981920eea87163e8ec.fbx",
+  "game": "SpringValley",
+  "sourceTriangles": 50000,
+  "optimizedSurfaceTriangles": 10000,
+  "furStrands": 18000,
+  "furTriangles": 36000,
+  "renderedTriangles": 46000,
+  "vertices": 77687,
+  "indexFormat": "UInt32",
+  "submeshes": 2,
+  "invalidSkinWeights": 0,
+  "surfaceBoundaryEdges": 0,
+  "surfaceNonmanifoldEdges": 0,
+  "splitWeightGroups": 0,
+  "gpuVertexMismatches": 0,
+  "motionTexture": "128 x 512 RGBAHalf",
+  "checks": [
+    "Blender silhouette and UV preservation at 20 percent mesh density",
+    "Lobby panda selection, portrait, color wheel, and return to Shiba materials",
+    "SpringValley locomotion with Panda Bone Motion and grounded skin matrices",
+    "Blue dash release, visible particle cloud, and return to full body",
+    "Campaign Title play mode and unchanged campaign Player prefab renderer pipeline",
+    "No Unity console errors in final solo and campaign verification",
+    "Network prefab contains the shared character visual and animation components"
+  ],
+  "notTested": ["Two-client multiplayer session"],
+  "coatRevision": "Rest-space panda markings separate original baked golden lighting from coat. Light head/torso/tail; dark ears, eye patches, shoulders and legs. Shared surface/fur masks, gold and blue lobby previews checked, portrait updated. Shiba and campaign smoke checks passed.",
+  "furDensityRevision": "Increased strand count by 50 percent. Preserved user-adjusted length 0.03 and width 0.004. Checked lobby rendering, bone motion binding, mesh indices and skin weights, with no console errors.",
+  "seamRepair": "Welded original FBX before decimation and automatic weights. Preserved UV splits with identical skin weights and motion seeds. Rebuilt Unity mesh via Mesh setters and UploadMeshData instead of CopySerialized, eliminating stale GPU vertex buffers. Original files backed up in BeforeSeamRepair.",
+  "sittingRevision": {
+    "pose": "Panda-specific relaxed sit with forward, splayed hind feet, forepaws resting near knees, level head, and subtle breathing.",
+    "motionFrames": "202-288 (87 frames at 30 fps)",
+    "transitionSeconds": 0.45,
+    "loopEndpointMatrixError": 0,
+    "checks": [
+      "Blender front, side and three-quarter pose review",
+      "Unity fur and surface follow new sitting motion without seams",
+      "Sit-to-stand and stand-to-sit transitions verified in SpringValley",
+      "Shiba skeleton retains default transition value 0",
+      "Campaign Title play-mode smoke check with no console errors"
+    ],
+    "forepawClearanceRevision": "Lifted forepaws forward and outward from belly and thighs, with elbows slightly spread. Clamped IK targets to reachable bone lengths. Verified front and side with in-game fur enabled.",
+    "preview": "Previews/panda_paws_clear_front_1.png"
+  },
+  "dashColourRevision": "Released panda fur now uses its per-strand coat colour, preserving pale fur and charcoal markings instead of replacing them with a single golden tint. Runtime default and blue tint previews checked, with normal body reassembly after the dash. Character saves unchanged.",
+  "endState": "SpringValley solo test scene; existing character saves preserved"
+}

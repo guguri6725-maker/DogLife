@@ -13,6 +13,7 @@ namespace DogLife
         [SerializeField, Min(0)] float degreesPerSecond = 22, damagePerBlade = 8;
         [SerializeField] GameObject swordPrefab;
         [SerializeField] Material trailMaterial;
+        [SerializeField] ValleyWhirlwindPreview whirlwindPreview;
         [SerializeField, Tooltip("Point of the blade in the sword mesh's local coordinates.")]
         Vector3 meshTip;
         const int Capacity = 4;
@@ -29,7 +30,8 @@ namespace DogLife
         ValleyNetworkActor actor;
         ValleyActiveSkills soloSkills;
         internal ValleyActiveSkills EquippedSkills => ValleyNetworkRules.Active
-            ? (actor && actor.Ready ? actor.ActiveSkills : default) : soloSkills;
+            ? (actor && actor.Ready ? actor.ActiveSkills : default)
+            : soloSkills;
         readonly ValleySplitBladeVisual[] formation = new ValleySplitBladeVisual[Capacity];
         readonly Stack<ValleySplitBladeVisual> pool = new Stack<ValleySplitBladeVisual>();
         readonly List<Flight> flights = new List<Flight>();
@@ -98,7 +100,8 @@ namespace DogLife
         internal bool CanBegin()
         {
             if (EquippedSkills.SlotOf(ValleyActiveSkill.SplitBlades) < 0 || !isActiveAndEnabled || !spirit || !spirit.isActiveAndEnabled || !swordPrefab || health.Dead
-                || gameObject.scene.name == "ValleyLobby" || basicAttack.IsAttacking || (potion && potion.IsHolding)) return false;
+                || gameObject.scene.name == "ValleyLobby" || basicAttack.IsAttacking || (potion && potion.IsHolding)
+                || weapons.BarkCasting || (whirlwindPreview && whirlwindPreview.IsPlaying)) return false;
             if (ValleyNetworkRules.Active)
             {
                 if (!actor || !actor.Ready || actor.ReturningToLobby) return false;

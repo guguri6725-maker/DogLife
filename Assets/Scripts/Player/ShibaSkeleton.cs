@@ -6,5 +6,7 @@ namespace DogLife
     {
         public Texture2D motion;
         public Vector3[] joints;
+        [Min(0), Tooltip("0이면 기본 전환 시간을 사용합니다. 앉고 일어설 때만 적용됩니다.")]
+        public float sittingTransitionSeconds;
     }
 }

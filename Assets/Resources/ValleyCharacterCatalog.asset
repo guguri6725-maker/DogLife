@@ -14,6 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DogLife.ValleyCharacterCatalog
   characters:
   - id: shiba
-    displayName: "시바 영혼"
+    displayName: "\uC2DC\uBC14 \uC601\uD63C"
     portrait: {fileID: 21300000, guid: 3ed02ce4785247daba2f15ce351ed194, type: 3}
     spiritMesh: {fileID: 4300000, guid: cdb810bc759317f488ff23451633ac89, type: 2}
+    spiritMaterials:
+    - {fileID: 2100000, guid: 99e32bbc7021ed043bfb22fca7722bea, type: 2}
+    - {fileID: 2100000, guid: dbb91b506ce8b2b4cb5c4a55be8ad584, type: 2}
+    skeleton: {fileID: 11400000, guid: 86c8c6967d5d6b0408403d1c8ebf3e52, type: 2}
+  - id: panda
+    displayName: "\uD310\uB2E4 \uC601\uD63C"
+    portrait: {fileID: 21300000, guid: aacc719a145586a4cb064867252637e7, type: 3}
+    spiritMesh: {fileID: 4300000, guid: 0ff6d73160110304db8bacccb51b38e9, type: 2}
+    spiritMaterials:
+    - {fileID: 2100000, guid: 4b7d6d79b18abd447a6a2751acdeea8d, type: 2}
+    - {fileID: 2100000, guid: 1bdcb7ecf5539d941ab4127c3e83d0f3, type: 2}
+    skeleton: {fileID: 11400000, guid: 3a92b919da485d54790e2e9d31324831, type: 2}

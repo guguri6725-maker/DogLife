@@ -5,10 +5,13 @@ Shader "Valley/UI/LiquidOrb"
         [PerRendererData] _MainTex ("Texture", 2D) = "white" {}
         _HealthFill ("Health", Range(0,1)) = 1
         _ManaFill ("Mana", Range(0,1)) = 1
+        _ShieldFill ("Shield over health", Range(0,1)) = 0
         _FlowTime ("Flow time", Float) = 0
         _Agitation ("Impact waves", Float) = 0
         _HealthColor ("Health liquid", Color) = (.64,.29,.32,1)
         _ManaColor ("Mana liquid", Color) = (.25,.49,.6,1)
+        _ShieldColor ("Shield liquid", Color) = (1,.91,.63,1)
+        _ShieldOpacity ("Shield opacity", Range(0,1)) = .38
         _SurfaceStrength ("Surface reflection", Range(0,1)) = .25
         _FlowStrength ("Internal currents", Range(0,1)) = .5
         _GlassStrength ("Glass highlights", Range(0,1)) = .65
@@ -38,9 +41,9 @@ Shader "Valley/UI/LiquidOrb"
             #include "UnityUI.cginc"
             struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; fixed4 color:COLOR; };
             struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; fixed4 color:COLOR; float4 world:TEXCOORD1; };
-            float _HealthFill, _ManaFill, _FlowTime, _Agitation;
-            float4 _HealthColor, _ManaColor;
-            float _SurfaceStrength, _FlowStrength, _GlassStrength;
+            float _HealthFill, _ManaFill, _ShieldFill, _FlowTime, _Agitation;
+            float4 _HealthColor, _ManaColor, _ShieldColor;
+            float _SurfaceStrength, _FlowStrength, _GlassStrength, _ShieldOpacity;
             float4 _ClipRect;
             v2f vert(appdata v) { v2f o; o.pos=UnityObjectToClipPos(v.vertex); o.uv=v.uv; o.color=v.color; o.world=v.vertex; return o; }
             float hash21(float2 p) { return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453); }
@@ -105,6 +108,27 @@ Shader "Valley/UI/LiquidOrb"
                     bubbles+=exp(-abs(d-br)*330)*smoothstep(.0,.07,level-by)*(.5+.5*seed);
                 }
                 rgb+=bubbles*lerp(baseColor,float3(.65,.77,.8),.4)*.23*wet;
+
+                // 체력 반구 안에 독립적인 금빛 수면을 겹쳐 보호막 흡수량을 보여줍니다.
+                // 마나 반구와 기존 체력 높이는 유지하며 보호막이 없으면 원래 색 그대로입니다.
+                float shieldPresent=step(.0001,_ShieldFill)*(1-side);
+                float shieldLevel=lerp(-1.08,.80,saturate(_ShieldFill))+wave*.75;
+                float shieldWidth=sqrt(max(.002,1-shieldLevel*shieldLevel));
+                float shieldSection=sqrt(saturate(1-p.x*p.x/max(.002,shieldWidth*shieldWidth)));
+                float shieldFront=shieldLevel-.045*shieldWidth*shieldSection;
+                float shieldRear=shieldLevel+.045*shieldWidth*shieldSection;
+                float shieldWet=(1-smoothstep(shieldRear-.009,shieldRear+.009,p.y))*shieldPresent;
+                // 보호막 층의 농도만 낮춰 아래 체력 액체와 흐름이 비쳐 보이게 합니다.
+                float shieldOpacity=saturate(_ShieldOpacity)*saturate(_ShieldColor.a);
+                float3 shieldWater=_ShieldColor.rgb*(.45+.48*thickness);
+                shieldWater*=1+(n-.5)*.2*_FlowStrength+(cloud-.5)*.12;
+                shieldWater+=_ShieldColor.rgb*caustic*.13*_FlowStrength;
+                rgb=lerp(rgb,shieldWater,shieldWet*.9*shieldOpacity);
+                float shieldSurface=(smoothstep(shieldFront-.009,shieldFront+.009,p.y)
+                    -smoothstep(shieldRear-.009,shieldRear+.009,p.y))*shieldPresent;
+                rgb=lerp(rgb,_ShieldColor.rgb*(.83+.12*cloud),shieldSurface*.9*shieldOpacity);
+                float shieldMeniscus=exp(-abs(p.y-shieldFront)*145)*shieldPresent*step(abs(p.x),shieldWidth);
+                rgb+=shieldMeniscus*lerp(_ShieldColor.rgb,float3(1,.98,.87),.45)*_SurfaceStrength*.65*shieldOpacity;
 
                 // 고정된 창 반사와 비스듬한 가장자리 광택으로 재질을 유리처럼 보이게 합니다.
                 float highlight=exp(-pow((p.x+.38+p.y*.13)*7,2)-pow((p.y-.49)*4.5,2));

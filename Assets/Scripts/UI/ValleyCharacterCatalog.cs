@@ -14,6 +14,9 @@ namespace DogLife
             public Sprite portrait;
             [Tooltip("Mesh compatible with the spirit's baked animation and material slots.")]
             public Mesh spiritMesh;
+            [Tooltip("캐릭터의 표면/털 재질입니다. 비어 있으면 기존 재질을 유지합니다.")]
+            public Material[] spiritMaterials;
+            public ShibaSkeleton skeleton;
         }
 
         public Character[] characters;
@@ -27,7 +30,18 @@ namespace DogLife
             var character = characters[Mathf.Clamp(index, 0, characters.Length - 1)];
             if (character.spiritMesh && body.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh != character.spiritMesh)
                 filter.sharedMesh = character.spiritMesh;
+            if (character.spiritMaterials != null && character.spiritMaterials.Length > 0)
+            {
+                var current = body.sharedMaterials;
+                bool changed = current.Length != character.spiritMaterials.Length;
+                for (int i = 0; !changed && i < current.Length; i++) changed = current[i] != character.spiritMaterials[i];
+                if (changed) body.sharedMaterials = character.spiritMaterials;
+            }
+            // 외형 선택 때만 동물별 모션을 바꾸며 저장/네트워크 캐릭터 색은 같은 경로를 사용합니다.
+            var animation = body.GetComponentInParent<ShibaParticleAnimation>();
+            if (animation) animation.UseCharacterSkeleton(character.skeleton);
             body.GetPropertyBlock(block);
+            if (character.skeleton && character.skeleton.motion) block.SetTexture("_BoneMotion", character.skeleton.motion);
             block.SetVector("_CoatTint", new Vector4(color.r, color.g, color.b, 1));
             body.SetPropertyBlock(block);
         }

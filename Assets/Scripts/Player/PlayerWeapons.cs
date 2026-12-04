@@ -100,6 +100,10 @@ namespace DogLife
         public event System.Action Attacked;
         PlayerMotor motor;
         ValleySplitBlades splitBlades;
+        [SerializeField] ValleyWhirlwindPreview whirlwindPreview;
+        [SerializeField] ValleyBarkAnimationPreview barkSkill;
+        [SerializeField] ValleyFurySkill furySkill;
+        internal bool BarkCasting => barkSkill && barkSkill.IsCasting;
         ValleyPotionUse potionUse;
         BasicWeaponCombat attackCombo;
         PlayerInventory inventory;
@@ -136,8 +140,14 @@ namespace DogLife
             {if(attackCombo&&attackCombo.IsCharging){var net=ValleyNetworkRules.Actor(this);if(net)net.Request(ValleyNetworkActor.Command.Cancel);attackCombo.Cancel();}return;}
             if (!attackCombo) attackCombo = GetComponent<BasicWeaponCombat>();
             RefreshAimDirection();
+            // 분풀이는 몸의 이동과 후속 공격을 잠그지 않는 장착형 강화 스킬입니다.
+            if (furySkill && furySkill.HandleInput()) return;
+            // 로비에서 선택한 짖음 키를 먼저 처리하고 시전 중에는 기본 공격을 잠급니다.
+            if (barkSkill && barkSkill.HandleInput()) return;
             // 물약을 들고 있을 때 좌클릭은 마시기만 처리하고 무기 공격을 함께 내보내지 않습니다.
             if (potionUse && potionUse.IsHolding) return;
+            // 휠윈드 승인 대기·회전 중에는 같은 검으로 기본 공격이나 분열검을 겹쳐 쓰지 않습니다.
+            if (whirlwindPreview && whirlwindPreview.HandleInput()) return;
             if (splitBlades && splitBlades.HandleInput()) return;
             if (attackCombo && attackCombo.Ready && Input.GetMouseButtonDown(0)) attackCombo.PressAttack();
             if(attackCombo&&Input.GetMouseButtonUp(0))attackCombo.ReleaseAttack();
@@ -227,7 +237,9 @@ namespace DogLife
                 if(Vector3.Dot(Vector3.ProjectOnPlane(offset,Vector3.up).normalized,forward)<minimumDot)continue;
                 if(Physics.Raycast(origin,offset.normalized,offset.magnitude,1<<8))continue;
                 bool wasAlive=!target.Dead;
-                target.Damage(equipped.damage*damageScale);
+                float amount = equipped.damage * damageScale; bool fullDamage = false;
+                ValleyFurySkill.ScaleDamage(transform, target, ref amount, ref fullDamage);
+                target.Damage(amount, fullDamage);
                 if(wasAlive&&target.Dead){var karma=GetComponent<PlayerKarma>();if(karma)karma.RecordDefeat(target,equipped);}
             }
             Attacked?.Invoke();

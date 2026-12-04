@@ -44,6 +44,10 @@ namespace DogLife
         Rigidbody body;
         PlayerWaterMovement waterMovement;
         BasicWeaponCombat attackCombo;
+        ShibaParticleAnimation barkPose;
+        // SpringValley 짖기 동작이 실제 재생되는 동안만 잠급니다. 종료·취소·비활성화 시 즉시 해제됩니다.
+        internal bool BarkMovementLocked => useValleyControls && barkPose && barkPose.isActiveAndEnabled
+            && barkPose.IsBarking && Grounded && !IsKnockedBack;
         // 적의 공격 감지 상태와 플레이어의 자세 잠금 조건을 분리합니다.
         public bool AttackLocked => attackCombo && attackCombo.IsAttacking && !attackCombo.IsCharging;
         bool AttackPostureLocked => attackCombo && attackCombo.LocksPosture;
@@ -61,11 +65,16 @@ namespace DogLife
         float knockbackUntil, knockbackDuration;
         public bool IsKnockedBack => Time.time < knockbackUntil;
         float movementSlowUntil,movementSlowMultiplier=1;
-        public float MovementSlowMultiplier=>Time.time<movementSlowUntil?movementSlowMultiplier:1;
+        float barkSlowUntil, barkSlowMultiplier = 1;
+        public float MovementSlowMultiplier=>Mathf.Min(Time.time<movementSlowUntil?movementSlowMultiplier:1,
+            Time.time<barkSlowUntil?barkSlowMultiplier:1);
+        // 짖음의 네트워크 잔량만 교체하여 다른 무기의 감속과 서로 지우지 않습니다.
+        internal void SetBarkMovementSlow(float multiplier, float duration)
+        { barkSlowMultiplier = Mathf.Clamp(multiplier, .1f, 1); barkSlowUntil = Time.time + Mathf.Max(0, duration); }
         public void ApplyMovementSlow(float multiplier,float duration)
         {
             // 얼음검은 일반 이동만 감속합니다. 대시 속도/시간/쿨타임은 변경하지 않습니다.
-            movementSlowMultiplier=Mathf.Min(MovementSlowMultiplier,Mathf.Clamp(multiplier,.1f,1));
+            movementSlowMultiplier=Mathf.Min(Time.time<movementSlowUntil?movementSlowMultiplier:1,Mathf.Clamp(multiplier,.1f,1));
             movementSlowUntil=Mathf.Max(movementSlowUntil,Time.time+Mathf.Max(0,duration));
         }
         public void ApplyKnockback(Vector3 direction,float speed,float lift,float duration)
@@ -93,6 +102,7 @@ namespace DogLife
             if (!ValleyNetworkRules.Local(this) || GetComponent<CombatHealth>().Dead) return;
             if (!waterMovement) waterMovement = GetComponent<PlayerWaterMovement>();
             if (SkillWindow.BlocksMovementInput) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
+            if (BarkMovementLocked) { MoveInput = Vector2.zero; ClearJumpInput(); return; }
             if (!readInput) return;
             // 소지품을 조작하는 커서는 자유롭게 두면서 키보드 이동은 계속 받습니다.
             if (Cursor.lockState != CursorLockMode.Locked && !ValleyInventory.IsOpen && !ValleyCorpseWindow.IsOpen) { MoveInput = Vector2.zero; SprintHeld = false; ReleaseJump(); return; }
@@ -116,7 +126,7 @@ namespace DogLife
             var health = GetComponent<CombatHealth>();
             if (!isActiveAndEnabled || !body || body.isKinematic || SkillWindow.BlocksMovementInput ||
                 (health && health.Dead) || !Grounded || IsDashing || IsKnockedBack || IsMantling ||
-                AttackPostureLocked || AttackMovementLocked || (waterMovement && waterMovement.Submerged)) return;
+                AttackPostureLocked || AttackMovementLocked || BarkMovementLocked || (waterMovement && waterMovement.Submerged)) return;
             if (!StandForAction()) return;
             CancelMeleeApproach(); stepExpires = 0;
             // 중력과 목표 높이로 초기 속도만 정합니다. 키를 떼도 상승 속도를 잘라내지 않습니다.
@@ -128,7 +138,7 @@ namespace DogLife
         public void ReleaseJump() { jumpHeld=false; if(waterMovement)waterMovement.AscendHeld=false; }
         public bool RequestDash() {
             var health=GetComponent<CombatHealth>();
-            if (!isActiveAndEnabled || (useValleyControls ? SkillWindow.BlocksMovementInput : SkillWindow.BlocksGameplayInput) || (health&&health.Dead) || IsKnockedBack || IsMantling) return false;
+            if (!isActiveAndEnabled || (useValleyControls ? SkillWindow.BlocksMovementInput : SkillWindow.BlocksGameplayInput) || (health&&health.Dead) || IsKnockedBack || IsMantling || BarkMovementLocked) return false;
             // 대시는 현재 자세를 유지합니다. 앉기 키를 떼기 전까지 낮은 몸통과 자세로 이동합니다.
             if (Time.time < nextDash) return false;
             // 대시가 실제 발동할 때 타격 슬로만 해제합니다. 재발동 시각은 유지합니다.
@@ -151,7 +161,7 @@ namespace DogLife
         }
         public void Face(Vector3 direction) {
             // 앞발을 짚은 동안 조준 입력이 바뀌어도 몸이 접촉점에서 비틀리지 않습니다.
-            if (IsMantling || attackCombo&&attackCombo.LocksFacing) return;
+            if (IsMantling || BarkMovementLocked || attackCombo&&attackCombo.LocksFacing) return;
             FaceForAttack(direction);
         }
         // 타격 시점에는 전투 코드가 판정과 동일한 방향으로 맞춥니다.
@@ -163,7 +173,7 @@ namespace DogLife
         }
         public bool SetCrouching(bool value) {
             // 공격 중 자세 잠금은 유지하고, 대시로 공격을 취소한 뒤에는 앉기 입력을 그대로 받습니다.
-            if (AttackPostureLocked) return false;
+            if (AttackPostureLocked || BarkMovementLocked) return false;
             if (value == Crouching) return true;
             // 머리 위가 막혀 있으면 일어나지 않습니다.
             if (!value) {
@@ -241,6 +251,14 @@ namespace DogLife
             var b = capsule.bounds;
             var origin = new Vector3(b.center.x, b.min.y + capsule.radius + .08f, b.center.z);
             Grounded = CheckGround(origin);
+            // 입력만 지우면 경사·얼음의 잔속도가 남을 수 있으므로 물리 이동도 함께 멈춥니다.
+            if (BarkMovementLocked)
+            {
+                MoveInput = Vector2.zero;
+                wallNormals.Clear();
+                body.linearVelocity = Vector3.zero;
+                return;
+            }
             if(UpdateMantle())return;
             var travelDirection = IsDashing ? dashDirection : MoveDirection;
             var horizontal = travelDirection * (IsDashing ? dashSpeed : moveSpeed * (IsSprinting ? 1 : walkSpeedMultiplier) * (Crouching ? .5f : 1));
@@ -281,11 +299,18 @@ namespace DogLife
             dashUntil = 0; MoveInput = Vector2.zero; ClearJumpInput();
             if (body && !body.isKinematic) body.linearVelocity = new Vector3(0, body.linearVelocity.y, 0);
         }
+        internal void StopForBarkPose(ShibaParticleAnimation pose)
+        {
+            if (!useValleyControls) return;
+            barkPose = pose;
+            CancelMeleeApproach();
+            StopForAttack();
+        }
         void ClearJumpInput() {
             if (!useValleyControls) { jumpHeld = jumping = jumpReleased = false; jumpBuffer = 0; lastGrounded = -10; return; }
             SprintHeld = false; stepExpires = 0; CancelMantle(); ReleaseJump();
         }
-        void OnDisable() { CancelMeleeApproach();dashInvulnerableUntil=0;movementSlowUntil=0;knockbackUntil=0;wallNormals.Clear(); MoveInput = Vector2.zero; ClearJumpInput(); }
+        void OnDisable() { barkPose=null;CancelMeleeApproach();dashInvulnerableUntil=0;movementSlowUntil=0;knockbackUntil=0;wallNormals.Clear(); MoveInput = Vector2.zero; ClearJumpInput(); }
     }
 }
 

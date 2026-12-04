@@ -19,7 +19,7 @@ namespace DogLife
         void RPC_StartSplit(int slot)
         {
             if (SplitStartTick != 0) return;
-            if (!Ready || ReturningToLobby || ActiveSkills.At(slot) != ValleyActiveSkill.SplitBlades || !SplitSkill || !SplitSkill.CanBegin())
+            if (!Ready || ReturningToLobby || BarkStartTick != 0 || ActiveSkills.At(slot) != ValleyActiveSkill.SplitBlades || !SplitSkill || !SplitSkill.CanBegin())
             {
                 RPC_CancelLocalSplit();
                 return;

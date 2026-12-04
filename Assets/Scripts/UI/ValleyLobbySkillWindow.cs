@@ -32,7 +32,9 @@ namespace DogLife
         public ValleyInheritedSkillCollection inheritedCollection;
         public Button rebirthButton, equipButton;
         public Text equipLabel, qSlotLabel, eSlotLabel;
-        public GameObject splitBladeTitle;
+        public GameObject splitBladeTitle, whirlwindTitle, barkTitle, furyTitle;
+        public Image qSlotIcon, eSlotIcon, currentPreviewIcon, inheritedPreviewIcon;
+        public Sprite whirlwindIcon, barkIcon;
         ValleyCharacterProfile profile;
         ValleyActiveSkills equipped;
         int selectedSlot;
@@ -73,6 +75,13 @@ namespace DogLife
             equipped = ValleyActiveSkills.Load(profile);
             bool showSplit = profile != null && ValleyActiveSkills.Available(ValleyActiveSkill.SplitBlades, profile.characterId);
             if (splitBladeTitle) splitBladeTitle.SetActive(showSplit);
+            // 준비된 고유 스킬 이름만 현재 캐릭터 카드에 표시합니다.
+            if (whirlwindTitle) whirlwindTitle.SetActive(profile != null
+                && ValleyActiveSkills.Available(ValleyActiveSkill.Whirlwind, profile.characterId));
+            if (barkTitle) barkTitle.SetActive(profile != null
+                && ValleyActiveSkills.Available(ValleyActiveSkill.DefiantBark, profile.characterId));
+            if (furyTitle) furyTitle.SetActive(profile != null
+                && ValleyActiveSkills.Available(ValleyActiveSkill.Fury, profile.characterId));
             bool hasCharacter = profile != null;
             var catalog = ValleyCharacterCatalog.Shared;
             string displayName = hasCharacter && catalog && catalog.characters.Length > 0
@@ -152,20 +161,37 @@ namespace DogLife
             bool available = profile != null && ValleyActiveSkills.Available(SelectedSkill, profile.characterId);
             if (equipButton) equipButton.interactable = available;
             if (equipLabel) equipLabel.text = available && equipped.At(selectedSlot) == SelectedSkill ? key + "에서 해제" : key + "에 장착";
-            PaintSlot(qSlotLabel, "Q", equipped.q, selectedSlot == 0);
-            PaintSlot(eSlotLabel, "E", equipped.e, selectedSlot == 1);
+            PaintSlot(qSlotLabel, qSlotIcon, "Q", equipped.q, selectedSlot == 0);
+            PaintSlot(eSlotLabel, eSlotIcon, "E", equipped.e, selectedSlot == 1);
         }
 
-        static void PaintSlot(Text label, string key, ValleyActiveSkill skill, bool chosen)
+        void PaintSlot(Text label, Image icon, string key, ValleyActiveSkill skill, bool chosen)
         {
+            bool illustrated = PaintIcon(icon, skill);
             if (!label) return;
-            label.text = key + "\n" + (skill == ValleyActiveSkill.None ? "빈 칸" : ValleyActiveSkills.Label(skill));
+            // 키는 기존 칸 아래 배지에 남기고 그림 위에는 이름을 겹치지 않습니다.
+            label.text = illustrated ? "" : key + "\n" + (skill == ValleyActiveSkill.None ? "빈 칸" : ValleyActiveSkills.Label(skill));
             label.color = chosen ? new Color(1f, .85f, .53f) : new Color(.84f, .80f, .74f);
+        }
+
+        bool PaintIcon(Image icon, ValleyActiveSkill skill)
+        {
+            if (!icon) return false;
+            var sprite = skill == ValleyActiveSkill.Whirlwind ? whirlwindIcon
+                : skill == ValleyActiveSkill.DefiantBark || skill == ValleyActiveSkill.Fury ? barkIcon : null;
+            bool visible = sprite;
+            icon.sprite = sprite;
+            icon.color = skill == ValleyActiveSkill.Fury ? new Color(1, .30f, .16f) : Color.white;
+            icon.enabled = visible;
+            return visible;
         }
 
         void RefreshCards()
         {
             RefreshEquip();
+            // 환생 미리보기에도 현재 선택한 스킬의 그림을 보여줍니다.
+            PaintIcon(currentPreviewIcon, SelectedSkill);
+            PaintIcon(inheritedPreviewIcon, SelectedSkill);
             if (ownTab) ownTab.SetEmphasis(!inherited);
             if (inheritedTab) inheritedTab.SetEmphasis(inherited);
             if (cards == null || cards.Length == 0) return;

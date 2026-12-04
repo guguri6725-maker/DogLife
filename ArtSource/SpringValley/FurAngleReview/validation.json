@@ -1,0 +1,19 @@
+{
+  "shader": "Assets/Scenes/SpringValley/Art/GoldenShiba.shader",
+  "characters": ["shiba", "panda"],
+  "changes": [
+    "Perspective-correct strand projection with a minimum projected length of 38 percent of its view-space length",
+    "Groom-direction fallback for nearly end-on strands",
+    "Reduced viewing-angle opacity variation and removed separate strong tail rim-opacity swing"
+  ],
+  "preservedMaterialSettings": {"furLength": 0.06, "furWidth": 0.004, "density": 1.45},
+  "checks": [
+    "Both animals visually inspected from side, rear and high angles in SpringValley play mode",
+    "Shiba selected-colour and panda per-strand coat-colour dash effects inspected",
+    "Dash scatter and hidden surface both return to zero after gathering",
+    "No shader compiler messages or Unity console errors after the fix"
+  ],
+  "meshOrParticleCountChanged": false,
+  "notTested": ["Two-client multiplayer", "GPU performance benchmark"],
+  "backup": "GoldenShiba.before.shader.txt"
+}

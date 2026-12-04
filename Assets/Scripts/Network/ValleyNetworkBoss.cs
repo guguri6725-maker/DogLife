@@ -16,6 +16,10 @@ namespace DogLife
         [Networked] public float Health { get; set; }
         [Networked] public Color CoreColor { get; set; }
         [Networked] public int Target { get; set; }
+        [Networked] float SlowRemaining { get; set; }
+        [Networked] float SlowMultiplier { get; set; }
+        [Networked] int SlowSampleTick { get; set; }
+        ValleyBarkSlow barkSlow;
         [Networked, Capacity(128)] public NetworkArray<ValleyBonePose> Poses => default;
         [Networked, Capacity(64)] public NetworkArray<NetworkBool> Visible => default;
         [Networked, Capacity(128)] public NetworkArray<NetworkBool> Solid => default;
@@ -39,6 +43,7 @@ namespace DogLife
             lines = GetComponentsInChildren<LineRenderer>(true); particles = GetComponentsInChildren<ParticleSystem>(true);
             colliders=GetComponentsInChildren<Collider>(true);
             health = GetComponent<CombatHealth>(); block = new MaterialPropertyBlock();
+            barkSlow = GetComponent<ValleyBarkSlow>();
             if (parts.Length > 128 || lines.Length > 12 || renderers.Length > 64 || colliders.Length > 128) { Debug.LogError("Guardian network pose capacity exceeded"); return; }
             if (!HasStateAuthority)
             {
@@ -54,6 +59,9 @@ namespace DogLife
             if (!Object || !Object.IsValid || parts == null) return;
             if (HasStateAuthority) { Capture(); return; }
             transform.SetPositionAndRotation(Position, Rotation); health.ApplyNetworkHealth(Health);
+            // 보스 이동은 방장이 처리하고 클라이언트는 같은 감속 연기만 표시합니다.
+            if (barkSlow) barkSlow.ApplyNetwork(SlowMultiplier,
+                SlowRemaining - Mathf.Max(0, (Runner.Tick.Raw - SlowSampleTick) * Runner.DeltaTime));
             for (int i = 1; i < parts.Length; i++) { var p = Poses[i]; parts[i].localPosition = p.Position; parts[i].localRotation = p.Rotation; parts[i].localScale = p.Scale; }
             for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = Visible[i];
             for(int i=0;i<colliders.Length;i++)colliders[i].enabled=Solid[i];
@@ -69,6 +77,8 @@ namespace DogLife
         void Capture()
         {
             Position = transform.position; Rotation = transform.rotation; Health = health.Current;
+            SlowRemaining = barkSlow ? barkSlow.Remaining : 0;
+            SlowMultiplier = barkSlow ? barkSlow.Multiplier : 1; SlowSampleTick = Runner.Tick.Raw;
             var actor = ValleyNetworkRules.Actor(encounter.player); Target = actor && actor.Ready ? actor.Object.InputAuthority.PlayerId : 0;
             for (int i = 1; i < parts.Length; i++) Poses.Set(i, new ValleyBonePose { Position = parts[i].localPosition, Rotation = parts[i].localRotation, Scale = parts[i].localScale });
             for(int i=0;i<colliders.Length;i++)Solid.Set(i,colliders[i].enabled);

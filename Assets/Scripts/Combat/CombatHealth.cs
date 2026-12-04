@@ -28,6 +28,8 @@ namespace DogLife
         public event Action Died;
         // 연습 목표는 입력 횟수가 아니라 실제로 적용된 피해를 확인합니다.
         public event Action<float> Damaged;
+        // 무적·대시·방어 판정을 통과한 피해입니다. 기존 흡수 보호막과 함께 쓰는 분풀이도 충전합니다.
+        public event Action<float, Vector3> HitReceived;
         float invulnerableUntil, restoreAt;
         float frostProtectionUntil;
         public bool FrostProtectionPaused {get;set;}
@@ -92,6 +94,13 @@ namespace DogLife
             // 열린 코어를 직접 맞힌 한 번의 피해만 증폭합니다. 몸통과 중복 적용하지 않습니다.
             if (contact.HasValue && TryGetComponent<ForestGuardianCoreLaser>(out var guardian)
                 && guardian.IsWeakspot(contact.Value)) { amount *= guardian.weakspotMultiplier; emphasized = true; }
+            if (amount > 0) HitReceived?.Invoke(amount, numberPoint);
+            // 보호막 컴포넌트가 있는 대상만 흡수합니다. 초과 피해는 원래 체력 처리로 넘깁니다.
+            if (TryGetComponent<CombatShield>(out var shield) && shield.isActiveAndEnabled)
+            {
+                amount = shield.Absorb(amount, numberPoint);
+                if (amount <= 0) return;
+            }
             float beforeDamage=Current;
             Current = Mathf.Max(Mathf.Min(minimumHealth, Current), Current - amount);
             if (Current < beforeDamage)
@@ -134,6 +143,7 @@ namespace DogLife
         }
         public void Restore() {
             if(player && RecoveryBlocked)return;
+            if (TryGetComponent<CombatShield>(out var shield)) shield.Clear();
             Current = maxHealth;phaseTransitionPending=false;awaitingFinalHit=false;invulnerableUntil=0;frostProtectionUntil=0;FrostProtectionPaused=false;bodyHitAt=float.NegativeInfinity;EndBlink(); }
         public void RestoreCheckpoint(float current,float maximum)
         {

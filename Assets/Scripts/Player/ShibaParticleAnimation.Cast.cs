@@ -10,10 +10,13 @@ namespace DogLife
         [SerializeField, Range(.05f, .25f)] float castPawLift = .16f;
         [SerializeField, Range(0, .15f)] float castForwardStep = .09f;
         readonly Vector3[] castPawTargets = new Vector3[4];
+        readonly Vector3[] castToeOffsets = new Vector3[4];
+        readonly Quaternion[] castAnkleRotations = new Quaternion[4];
         float castElapsed, castPoseWeight;
         bool castPlaying;
 
         public bool IsCastAnticipating => castPlaying;
+        public float CastAnticipationDuration => Mathf.Max(.3f, castAnticipationDuration);
         public float CastAnticipationProgress => Mathf.Clamp01(castElapsed / Mathf.Max(.3f, castAnticipationDuration));
 
         void ResetCastAnticipation()
@@ -23,14 +26,15 @@ namespace DogLife
         }
 
         // 무기·피해·마나와 분리된 몸 동작입니다. 실제 스킬에서도 이 진입점을 재사용합니다.
-        public bool TryPlayCastAnticipation()
+        public bool TryPlayCastAnticipation(float startElapsed = 0)
         {
-            if (!isActiveAndEnabled || dying || castPlaying || castPoseWeight > .01f
+            if (!isActiveAndEnabled || dying || castPlaying || castPoseWeight > .01f || barkPlaying || barkPoseWeight > .01f
                 || !motor || !motor.UsesValleyControls || !motor.Grounded || motor.Crouching
                 || motor.IsDashing || motor.IsKnockedBack || motor.IsMantling
-                || !skeleton || !particleRenderer || pixels == null) return false;
+                || !skeleton || !particleRenderer || pixels == null || startElapsed >= CastAnticipationDuration) return false;
             castPlaying = true;
-            castElapsed = 0;
+            // 늦게 받은 네트워크 시전도 검과 같은 지점에서 예고 동작을 재생합니다.
+            castElapsed = Mathf.Max(0, startElapsed);
             castPoseWeight = 1;
             ScheduleStretch();
             Select(Motion.Rest);
@@ -67,7 +71,12 @@ namespace DogLife
             float lift = CastPulse(t, .27f, .45f, .59f, .79f) * castPoseWeight;
             float step = CastPulse(t, .62f, .78f, .85f, 1) * castPoseWeight;
             float settle = CastPulse(t, .77f, .82f, .87f, 1) * castPoseWeight;
-            for (int leg = 0; leg < 4; leg++) castPawTargets[leg] = Joint(Legs[leg, 3]);
+            for (int leg = 0; leg < 4; leg++)
+            {
+                castPawTargets[leg] = Joint(Legs[leg, 3]);
+                castToeOffsets[leg] = castPawTargets[leg] - Joint(Legs[leg, 2]);
+                castAnkleRotations[leg] = skin[Legs[leg, 2]].rotation;
+            }
 
             // 몸을 압축 스케일하지 않고 골격을 낮춰, 팔꿈치와 무릎이 실제로 접히게 합니다.
             var weightShift = Matrix4x4.Translate(new Vector3(0, -castBodyLowering * load - .018f * settle, -.055f * load));
@@ -84,12 +93,13 @@ namespace DogLife
                 float spread = (leg % 2 == 0 ? 1 : -1) * (leg < 2 ? .035f : .018f) * load;
                 Vector3 target = castPawTargets[leg] + Vector3.right * spread;
                 if (leg == 0) target += new Vector3(0, castPawLift * lift, .025f * lift + castForwardStep * step);
-                SolveLeg(upper, lower, ankle, toe, target - Joint(toe), Vector3.up, leg == 0 ? 1 - lift : 1);
-                if (leg == 0)
-                {
-                    var curl = Around(Joint(ankle), Quaternion.Euler(-22 * lift, 0, 0));
-                    skin[toe] = curl * skin[toe];
-                }
+                // 발끝 목표를 발목 목표로 바꿔 풀어야 무릎을 접을 때 발이 옆으로 밀리지 않습니다.
+                var curl = Quaternion.Euler(leg == 0 ? -22 * lift : 0, 0, 0);
+                Vector3 ankleTarget = target - curl * castToeOffsets[leg];
+                SolveLeg(upper, lower, ankle, toe, ankleTarget - Joint(ankle), Vector3.up, 0);
+                var keepPaw = Around(Joint(ankle), curl * castAnkleRotations[leg] * Quaternion.Inverse(skin[ankle].rotation));
+                skin[ankle] = keepPaw * skin[ankle];
+                skin[toe] = keepPaw * skin[toe];
             }
         }
     }

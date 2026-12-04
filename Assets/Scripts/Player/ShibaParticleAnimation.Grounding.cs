@@ -38,6 +38,16 @@ namespace DogLife
         CapsuleCollider capsule;
         ValleyPotionUse potionUse;
         Quaternion bodyTilt = Quaternion.identity;
+        ShibaSkeleton characterSkeleton;
+        ShibaSkeleton ActiveSkeleton => characterSkeleton ? characterSkeleton : skeleton;
+
+        // 선택한 동물의 관절 위치와 구운 모션을 사용하고 시바 기본값은 그대로 남깁니다.
+        public void UseCharacterSkeleton(ShibaSkeleton value)
+        {
+            if (characterSkeleton == value) return;
+            characterSkeleton = value;
+            ResetGrounding();
+        }
 
         void ResetGrounding()
         {
@@ -45,7 +55,9 @@ namespace DogLife
             bodyTilt=Quaternion.identity;
             hasTransitionPose=false;
             for(int i=0;i<4;i++){footOffsets[i]=Vector3.zero;footNormals[i]=Vector3.up;}
-            if(skeleton&&skeleton.motion&&skeleton.motion.isReadable)pixels=skeleton.motion.GetPixels();
+            pixels = null;
+            var active = ActiveSkeleton;
+            if(active&&active.motion&&active.motion.isReadable)pixels=active.motion.GetPixels();
         }
         Matrix4x4 ReadBone(int bone,Vector4 frame)
         {
@@ -54,7 +66,7 @@ namespace DogLife
             for(int row=0;row<3;row++)m.SetRow(row,Color.LerpUnclamped(pixels[a+row],pixels[b+row],frame.z));
             return m;
         }
-        Vector3 Joint(int bone) => skin[bone].MultiplyPoint3x4(skeleton.joints[bone]);
+        Vector3 Joint(int bone) => skin[bone].MultiplyPoint3x4(ActiveSkeleton.joints[bone]);
         void CaptureTransitionPose()
         {
             if(pixels==null)return;
@@ -74,7 +86,8 @@ namespace DogLife
 
         void ApplyGrounding(MaterialPropertyBlock properties)
         {
-            if(!skeleton||!particleRenderer||pixels==null||skeleton.joints.Length!=29)return;
+            var active = ActiveSkeleton;
+            if(!active||!particleRenderer||pixels==null||active.joints.Length!=29)return;
             float blend=Mathf.SmoothStep(0,1,transition);
             for(int i=0;i<skin.Length;i++)
             {
@@ -86,6 +99,7 @@ namespace DogLife
                 }
             }
             ApplyCastAnticipationPose();
+            ApplyBarkPose();
             bool eligible=footGrounding&&motor.Grounded&&!motor.IsDashing&&!motor.IsKnockedBack&&!dying
                 &&current!=Motion.Crouch&&current!=Motion.Stretch;
             var root=particleRenderer.transform;
@@ -117,7 +131,7 @@ namespace DogLife
                         SolveLeg(upper,lower,ankle,toe,footOffsets[leg],Vector3.up,1);
                         continue;
                     }
-                    float lift=Mathf.Clamp((Quaternion.Inverse(bodyTilt)*(paw-new Vector3(0,.65f,0))).y+.65f-skeleton.joints[toe].y,0,.24f);
+                    float lift=Mathf.Clamp((Quaternion.Inverse(bodyTilt)*(paw-new Vector3(0,.65f,0))).y+.65f-active.joints[toe].y,0,.24f);
                     footLift=lift;
                     int count=Physics.RaycastNonAlloc(world+Vector3.up*.75f,Vector3.down,groundHits,1.5f,
                         motor.groundMask.value|1,QueryTriggerInteraction.Ignore);

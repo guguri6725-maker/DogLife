@@ -136,6 +136,7 @@ namespace DogLife
         public static bool DealDamage(CombatHealth target,float amount,Vector3 contact,Vector3 direction,float power,Transform attacker,Color tint,bool useFullPlayerDamage=false,bool emphasized=false,int numberGroup=0,bool rangedHit=false,bool hitSlow=true,bool cameraFeedback=true,bool boomerangHit=false,bool lightMeleeHit=false,bool bowHit=false)
         {
             if(!target || !ValleyNetworkRules.CanDamage)return false;
+            ValleyFurySkill.ScaleDamage(attacker, target, ref amount, ref useFullPlayerDamage);
             if (attacker && target.TryGetComponent<ForestGuardianEncounter>(out var encounter)) encounter.NotifyAttacker(attacker);
             float before=target.Current;target.Damage(amount,useFullPlayerDamage,emphasized,numberGroup,contact);
             if(target.Current>=before)return false;

@@ -17,6 +17,9 @@ namespace DogLife
         public Transform player, view;
         [Header("하단 HUD")]
         public CanvasGroup hudGroup, dashGroup, bossGroup;
+        [Header("보호막 체력")]
+        public CombatShield playerShield;
+        [Header("체력·마나와 장착 슬롯")]
         public RawImage liquid;
         public Text healthValue, manaValue, dashValue;
         public Text[] potionCounts;
@@ -26,8 +29,11 @@ namespace DogLife
         public ValleyPotionUse potionUse;
         public CanvasGroup weaponOneGroup, weaponTwoGroup;
         public Text qSkill, eSkill;
+        public Image qSkillIcon, eSkillIcon;
+        public Sprite whirlwindIcon, barkIcon;
         ValleySplitBlades splitBlades;
         ValleyActiveSkills displayedSkills;
+        bool skillIconsReady;
         // 십자 모양과 중앙 배치는 Hierarchy에 두고 게임 조작 중에만 표시합니다.
         public GameObject crosshair;
         [Header("보스")]
@@ -42,8 +48,8 @@ namespace DogLife
         public KeyCode mapKey = KeyCode.M;
         public float compassPixelsPerDegree = 2;
         Material runtimeLiquid, sourceLiquid;
-        float healthDisplay, manaDisplay, bossDisplay = 1, bossDelayed = 1, trailWait;
-        float waveKick, previousHealth = -1;
+        float healthDisplay, manaDisplay, shieldDisplay, bossDisplay = 1, bossDelayed = 1, trailWait;
+        float waveKick, previousHealth = -1, previousShield = -1;
         int lastHealth = -1, lastMana = -1, lastDash = -1;
         readonly int[] lastPotions = { -1, -1, -1 };
         bool mapReady, mapOpen;
@@ -51,6 +57,7 @@ namespace DogLife
         InventoryWeapon lastOne, lastTwo;
         static readonly int HealthFill = Shader.PropertyToID("_HealthFill");
         static readonly int ManaFill = Shader.PropertyToID("_ManaFill");
+        static readonly int ShieldFill = Shader.PropertyToID("_ShieldFill");
         static readonly int FlowTime = Shader.PropertyToID("_FlowTime");
         static readonly int Agitation = Shader.PropertyToID("_Agitation");
 
@@ -65,9 +72,25 @@ namespace DogLife
                 sourceLiquid = liquid.material;
                 runtimeLiquid = new Material(sourceLiquid);
                 liquid.material = runtimeLiquid;
+                runtimeLiquid.SetFloat(ShieldFill, 0);
             }
             if (bossGroup) bossGroup.alpha = 0;
             if (dashGroup) dashGroup.alpha = 0;
+        }
+
+        void PaintSkill(Text label, Image icon, ValleyActiveSkill skill)
+        {
+            // 그림과 원형 마스크는 Hierarchy에 두고 장착 상태만 바꿉니다.
+            var sprite = skill == ValleyActiveSkill.Whirlwind ? whirlwindIcon
+                : skill == ValleyActiveSkill.DefiantBark || skill == ValleyActiveSkill.Fury ? barkIcon : null;
+            bool illustrated = icon && sprite;
+            if (icon)
+            {
+                icon.sprite = illustrated ? sprite : null;
+                icon.color = skill == ValleyActiveSkill.Fury ? new Color(1, .30f, .16f) : Color.white;
+                icon.enabled = illustrated;
+            }
+            if (label) label.text = illustrated ? "" : ValleyActiveSkills.Label(skill);
         }
         IEnumerator Start()
         {
@@ -94,15 +117,22 @@ namespace DogLife
             if (hudGroup) hudGroup.alpha = hidden ? 0 : 1;
             float hp = playerHealth ? Mathf.Clamp01(playerHealth.Current / Mathf.Max(1, playerHealth.maxHealth)) : 0;
             float mp = mana ? Mathf.Clamp01(mana.Current / Mathf.Max(1, mana.maximum)) : 0;
+            // 보호막은 최대 체력에 대한 잔량으로 체력 구슬 안에 겹쳐 표시합니다.
+            float shield = playerShield && playerShield.isActiveAndEnabled ? playerShield.Amount : 0;
+            float shieldRatio = playerHealth ? Mathf.Clamp01(shield / Mathf.Max(1, playerHealth.maxHealth)) : 0;
             if (previousHealth >= 0 && Mathf.Abs(hp - previousHealth) > .001f) waveKick = 1;
+            if (previousShield >= 0 && Mathf.Abs(shieldRatio - previousShield) > .001f) waveKick = 1;
             previousHealth = hp;
+            previousShield = shieldRatio;
             healthDisplay = Mathf.Lerp(healthDisplay, hp, 1 - Mathf.Exp(-dt * 9));
             manaDisplay = Mathf.Lerp(manaDisplay, mp, 1 - Mathf.Exp(-dt * 9));
+            shieldDisplay = shield > 0 ? Mathf.Lerp(shieldDisplay, shieldRatio, 1 - Mathf.Exp(-dt * 15)) : 0;
             waveKick = Mathf.MoveTowards(waveKick, 0, dt * 1.8f);
             if (runtimeLiquid)
             {
                 runtimeLiquid.SetFloat(HealthFill, healthDisplay);
                 runtimeLiquid.SetFloat(ManaFill, manaDisplay);
+                runtimeLiquid.SetFloat(ShieldFill, shieldDisplay);
                 runtimeLiquid.SetFloat(FlowTime, Time.unscaledTime);
                 runtimeLiquid.SetFloat(Agitation, waveKick + (motor && motor.IsDashing ? .5f : 0));
             }
@@ -127,9 +157,10 @@ namespace DogLife
             if (splitBlades)
             {
                 var skills = splitBlades.EquippedSkills;
-                if (skills.q != displayedSkills.q && qSkill) qSkill.text = ValleyActiveSkills.Label(skills.q);
-                if (skills.e != displayedSkills.e && eSkill) eSkill.text = ValleyActiveSkills.Label(skills.e);
+                if (!skillIconsReady || skills.q != displayedSkills.q) PaintSkill(qSkill, qSkillIcon, skills.q);
+                if (!skillIconsReady || skills.e != displayedSkills.e) PaintSkill(eSkill, eSkillIcon, skills.e);
                 displayedSkills = skills;
+                skillIconsReady = true;
             }
             float dash = motor ? motor.DashRemaining : 0;
             if (dashGroup) dashGroup.alpha = Mathf.MoveTowards(dashGroup.alpha, dash > 0 ? 1 : 0, dt * 8);
@@ -221,7 +252,12 @@ namespace DogLife
         { if (text && previous != number) { previous = number; text.text = number.ToString(); } }
         static void SetFill(RectTransform rect, float amount)
         { if (rect) { var max = rect.anchorMax; max.x = amount; rect.anchorMax = max; } }
-        void OnDisable() { if (crosshair) crosshair.SetActive(false); }
+        void OnDisable()
+        {
+            if (crosshair) crosshair.SetActive(false);
+            shieldDisplay = 0;
+            if (runtimeLiquid) runtimeLiquid.SetFloat(ShieldFill, 0);
+        }
         void OnDestroy()
         {
             if (liquid) liquid.material = sourceLiquid;

@@ -112,7 +112,7 @@ namespace DogLife
         {
             var net=ValleyNetworkRules.Actor(this); if(net&&net.Request(ValleyNetworkActor.Command.Potion,x:slot))return false;
             if (!CanControl || IsDrinking || slot < 0 || slot > 2 || inventoryUI.PotionCountInSlot(slot) <= 0
-                || motor.IsDashing || motor.IsKnockedBack || motor.IsMantling || !heldPotion) return false;
+                || motor.BarkMovementLocked || motor.IsDashing || motor.IsKnockedBack || motor.IsMantling || !heldPotion) return false;
             SelectedSlot = slot; selectedId = inventoryUI.PotionSlotInstanceId(slot);
             weaponBeforeSelection = inventory.EquippedInstanceId; consumed = false;
             if (combat) combat.Cancel();
@@ -121,7 +121,7 @@ namespace DogLife
         public bool TryDrink()
         {
             var net=ValleyNetworkRules.Actor(this); if(net&&net.Request(ValleyNetworkActor.Command.Drink))return false;
-            if (!IsHolding || IsDrinking || !CanControl || motor.IsDashing || motor.IsKnockedBack || motor.IsMantling
+            if (!IsHolding || IsDrinking || !CanControl || motor.BarkMovementLocked || motor.IsDashing || motor.IsKnockedBack || motor.IsMantling
                 || !inventoryUI.CanUsePotionSlot(SelectedSlot, selectedId, recoveryDuration, out _)) return false;
             IsDrinking = true; consumed = false; drinkStarted = Time.time;
             return true;

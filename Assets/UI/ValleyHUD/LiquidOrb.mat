@@ -36,6 +36,8 @@ Material:
     - _GlassStrength: 0.78
     - _HealthFill: 1
     - _ManaFill: 1
+    - _ShieldFill: 0
+    - _ShieldOpacity: 0.38
     - _Stencil: 0
     - _StencilComp: 8
     - _StencilOp: 0
@@ -46,5 +48,6 @@ Material:
     m_Colors:
     - _HealthColor: {r: 0.7, g: 0.2, b: 0.25, a: 1}
     - _ManaColor: {r: 0.19, g: 0.46, b: 0.66, a: 1}
+    - _ShieldColor: {r: 1, g: 0.91, b: 0.63, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

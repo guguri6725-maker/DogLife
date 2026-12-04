@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef1913f7f8b1c0940a42179d4542423c, type: 3}
+  m_Name: PandaSkeleton
+  m_EditorClassIdentifier: Assembly-CSharp::DogLife.ShibaSkeleton
+  motion: {fileID: 2800000, guid: c41cf598f4a7f6945a25bc2cbb1e1677, type: 2}
+  joints:
+  - {x: 0, y: 0.75, z: 0}
+  - {x: 0, y: 0.76, z: -0.42}
+  - {x: 0, y: 0.79, z: -0.18}
+  - {x: 0, y: 0.81, z: 0.08}
+  - {x: 0, y: 0.9, z: 0.3}
+  - {x: 0, y: 1, z: 0.48}
+  - {x: 0, y: 1, z: 0.49}
+  - {x: 0, y: 1.07, z: 0.65}
+  - {x: 0, y: 0.88, z: 0.33}
+  - {x: 0.27, y: 0.79, z: 0.38}
+  - {x: 0.29, y: 0.46, z: 0.38}
+  - {x: 0.3, y: 0.17, z: 0.48}
+  - {x: 0.3, y: 0.085, z: 0.61}
+  - {x: 0, y: 0.88, z: 0.33}
+  - {x: -0.27, y: 0.79, z: 0.38}
+  - {x: -0.29, y: 0.46, z: 0.38}
+  - {x: -0.3, y: 0.17, z: 0.48}
+  - {x: -0.3, y: 0.085, z: 0.61}
+  - {x: 0, y: 0.88, z: -0.64}
+  - {x: 0, y: 0.9, z: -0.75}
+  - {x: 0, y: 0.92, z: -0.85}
+  - {x: 0.29, y: 0.72, z: -0.46}
+  - {x: 0.32, y: 0.46, z: -0.42}
+  - {x: 0.33, y: 0.17, z: -0.61}
+  - {x: 0.33, y: 0.08, z: -0.58}
+  - {x: -0.29, y: 0.72, z: -0.46}
+  - {x: -0.32, y: 0.46, z: -0.42}
+  - {x: -0.33, y: 0.17, z: -0.61}
+  - {x: -0.33, y: 0.08, z: -0.58}
+  sittingTransitionSeconds: 0.45

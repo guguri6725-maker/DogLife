@@ -152,7 +152,7 @@ namespace DogLife
             {
                 switch (command)
                 {
-                    case Command.Press: if (combat.CanPressAttack && !potion.IsHolding) { combat.PressAttack(); RPC_Presentation(command, x); } break;
+                    case Command.Press: if (WhirlwindStartTick == 0 && combat.CanPressAttack && !potion.IsHolding) { combat.PressAttack(); RPC_Presentation(command, x); } break;
                     case Command.Release: combat.ReleaseAttack(); RPC_Presentation(command, x); break;
                     case Command.Cancel: combat.Cancel(); RPC_Presentation(command, x); break;
                     case Command.Weapon: if (Inventory.SelectSlot(x)) { potion.Deselect(); RPC_Presentation(Command.Deselect, 0); } break;
@@ -196,6 +196,15 @@ namespace DogLife
         {
             if (!LoadoutReady || ReturningToLobby || Health.Dead || !Finite(position) || !Finite(aim) || !Finite(aimForward) || !Finite(facing) || !Finite(velocity)) return;
             float now = Time.unscaledTime, elapsed = Mathf.Clamp(now - lastMoveAt, .01f, .35f);
+            if (BarkStartTick != 0 && BarkSkill && BarkSkill.CanContinue)
+            {
+                // 시전 승인 직전 전송된 이동 패킷도 발을 고정한 자세를 밀어내지 못합니다.
+                var fixedPosition = new Vector3(Position.x, position.y, Position.z);
+                if (Vector3.ProjectOnPlane(position - fixedPosition, Vector3.up).sqrMagnitude > .04f)
+                    RPC_Correct(fixedPosition);
+                position = fixedPosition; move = Vector2.zero;
+                velocity.x = velocity.z = 0; flags &= 1;
+            }
             bool dash = (flags & 2) != 0;
             if (dash && (PoseFlags & 2) == 0)
             {
@@ -229,6 +238,8 @@ namespace DogLife
         void Update()
         {
             if (!Ready) return;
+            SyncBarkStatus();
+            SyncFuryStatus();
             RefreshCharacter();
             UpdateLoadoutInput();
             if (IsLocal && !ReturningToLobby && !Health.Dead && Time.unscaledTime >= nextSend)
@@ -320,5 +331,153 @@ namespace DogLife
             if (spectatorLabel) spectatorLabel.text = "플레이어 " + alive[spectatorIndex].Object.InputAuthority.PlayerId + " 관전  ·  ← / → 전환";
         }
         public void LeaveMatch() { if (IsLocal && ValleyFusionRoomService.Instance) ValleyFusionRoomService.Instance.LeaveRoom(); }
+    }
+}
+
+namespace DogLife
+{
+    // 스냅샷 기준 틱을 함께 보내 수신 간격만큼 지속시간이 늘어나지 않게 합니다.
+    public struct ValleyBarkStatus : INetworkStruct
+    {
+        public int SampleTick, GrantRevision, HitRevision, EndRevision;
+        public float Amount, Capacity, ShieldRemaining, GrantAge, SlowRemaining, SlowMultiplier;
+        public Vector3 HitPosition;
+        public NetworkBool Broken;
+    }
+
+    public sealed partial class ValleyNetworkActor
+    {
+        [Networked] int BarkStartTick { get; set; }
+        [Networked] int BarkReleaseTick { get; set; }
+        [Networked] TickTimer BarkCooldown { get; set; }
+        [Networked] ValleyBarkStatus BarkStatus { get; set; }
+        int presentedBarkTick, presentedBarkRelease, resolvedBarkTick;
+        ValleyBarkAnimationPreview bark;
+        ValleyBarkSlow barkSlow;
+        CombatShield barkShield;
+        ValleyBarkAnimationPreview BarkSkill => bark ? bark : bark = motor.GetComponent<ValleyBarkAnimationPreview>();
+        internal float BarkCooldownRemaining => BarkCooldown.RemainingTime(Runner) ?? 0;
+        float BarkElapsed => Mathf.Max(0, (Runner.Tick.Raw - (BarkStartTick - 1)) * Runner.DeltaTime);
+        internal void StartBark(int slot) => RPC_StartBark(slot);
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        void RPC_StartBark(int slot)
+        {
+            if (BarkStartTick != 0) return;
+            if (!Ready || ReturningToLobby || Health.Dead || ActiveSkills.At(slot) != ValleyActiveSkill.DefiantBark
+                || !BarkCooldown.ExpiredOrNotRunning(Runner) || WhirlwindStartTick != 0 || SplitStartTick != 0
+                || searchTarget || !BarkSkill || !BarkSkill.CanBegin() || !BarkSkill.Begin(0))
+            { RPC_RejectBark(); return; }
+            BarkStartTick = Runner.Tick.Raw + 1;
+            presentedBarkTick = BarkStartTick;
+            BarkCooldown = TickTimer.CreateFromSeconds(Runner, BarkSkill.cooldown);
+        }
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority)]
+        void RPC_RejectBark() { if (BarkSkill && BarkStartTick == 0) BarkSkill.Stop(); }
+
+        internal void SyncBark(ValleyBarkAnimationPreview skill)
+        {
+            if (HasStateAuthority && BarkStartTick != 0)
+            {
+                if (ReturningToLobby || !skill.CanContinue)
+                    BarkStartTick = 0;
+                else
+                {
+                    if (BarkElapsed >= skill.ReleaseTime && resolvedBarkTick != BarkStartTick)
+                    {
+                        resolvedBarkTick = BarkStartTick;
+                        skill.ReleaseAuthority();
+                        BarkReleaseTick = Runner.Tick.Raw + 1;
+                    }
+                    if (BarkElapsed >= skill.Duration) BarkStartTick = 0;
+                }
+            }
+            if (BarkStartTick == 0 || Health.Dead || ReturningToLobby)
+            {
+                if (presentedBarkTick != 0) skill.Stop();
+                presentedBarkTick = 0;
+            }
+            else
+            {
+                if (presentedBarkTick != BarkStartTick && skill.Begin(BarkElapsed)) presentedBarkTick = BarkStartTick;
+                skill.SetAnticipation(BarkElapsed);
+            }
+            // 발동을 별도 틱에 보관해 짧은 회복 동작을 놓쳐도 파동을 한 번만 재생합니다.
+            if (BarkReleaseTick != 0 && presentedBarkRelease != BarkReleaseTick)
+            {
+                presentedBarkRelease = BarkReleaseTick;
+                float age = Mathf.Max(0, (Runner.Tick.Raw - (BarkReleaseTick - 1)) * Runner.DeltaTime);
+                if (!Health.Dead && !ReturningToLobby && age < .55f) skill.ShowRelease(age);
+            }
+        }
+
+        void SyncBarkStatus()
+        {
+            if (!barkShield) barkShield = motor.GetComponent<CombatShield>();
+            if (!barkSlow) barkSlow = motor.GetComponent<ValleyBarkSlow>();
+            if (HasStateAuthority)
+            {
+                BarkStatus = new ValleyBarkStatus {
+                    SampleTick = Runner.Tick.Raw,
+                    Amount = barkShield ? barkShield.Amount : 0, Capacity = barkShield ? barkShield.Capacity : 0,
+                    ShieldRemaining = barkShield ? barkShield.Remaining : 0,
+                    GrantAge = barkShield ? Mathf.Max(0, Time.time - barkShield.GrantedAt) : 0,
+                    GrantRevision = barkShield ? barkShield.GrantRevision : 0,
+                    HitRevision = barkShield ? barkShield.HitRevision : 0,
+                    EndRevision = barkShield ? barkShield.EndRevision : 0,
+                    HitPosition = barkShield ? barkShield.HitPosition : Vector3.zero,
+                    Broken = barkShield && barkShield.WasBroken,
+                    SlowRemaining = barkSlow ? barkSlow.Remaining : 0,
+                    SlowMultiplier = barkSlow ? barkSlow.Multiplier : 1
+                };
+                return;
+            }
+            var status = BarkStatus;
+            float age = Mathf.Max(0, (Runner.Tick.Raw - status.SampleTick) * Runner.DeltaTime);
+            if (barkShield) barkShield.ApplyNetwork(status.Amount, status.Capacity, status.ShieldRemaining - age,
+                status.GrantAge + age, status.GrantRevision, status.HitRevision, status.EndRevision, status.HitPosition, status.Broken);
+            if (barkSlow) barkSlow.ApplyNetwork(status.SlowMultiplier, status.SlowRemaining - age);
+        }
+
+        // 분풀이는 방장이 유효 피격과 종료 시점을 확정하고 막/공격력 상태만 공유합니다.
+        [Networked] TickTimer FuryEnds { get; set; }
+        [Networked] TickTimer FuryCooldown { get; set; }
+        [Networked] float FuryCharge { get; set; }
+        [Networked] int FuryHitRevision { get; set; }
+        [Networked] Vector3 FuryHitPosition { get; set; }
+        ValleyFurySkill fury;
+        ValleyFurySkill FurySkill => fury ? fury : fury = motor.GetComponent<ValleyFurySkill>();
+        internal float FuryRemaining => FuryEnds.RemainingTime(Runner) ?? 0;
+        internal float FuryCooldownRemaining => FuryCooldown.RemainingTime(Runner) ?? 0;
+        internal void StartFury(int slot) => RPC_StartFury(slot);
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        void RPC_StartFury(int slot)
+        {
+            if (!Ready || ReturningToLobby || Health.Dead || searchTarget
+                || ActiveSkills.At(slot) != ValleyActiveSkill.Fury || !FurySkill || !FurySkill.CanBegin())
+            { RPC_RejectFury(); return; }
+            FurySkill.BeginAuthority();
+            FuryEnds = TickTimer.CreateFromSeconds(Runner, FurySkill.TotalSeconds);
+            FuryCooldown = TickTimer.CreateFromSeconds(Runner, FurySkill.cooldown);
+            FuryCharge = 0;
+        }
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority)]
+        void RPC_RejectFury() { if (FurySkill) FurySkill.Reject(); }
+
+        void SyncFuryStatus()
+        {
+            if (!FurySkill) return;
+            if (HasStateAuthority)
+            {
+                if (Health.Dead || ReturningToLobby || !FurySkill.isActiveAndEnabled)
+                { FuryEnds = default; FurySkill.Clear(); }
+                FuryCharge = FurySkill.Charge;
+                FuryHitRevision = FurySkill.HitRevision;
+                FuryHitPosition = FurySkill.HitPosition;
+            }
+            else FurySkill.ApplyNetwork(FuryCharge, FuryHitRevision, FuryHitPosition);
+        }
     }
 }

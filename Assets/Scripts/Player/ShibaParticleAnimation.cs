@@ -15,7 +15,7 @@ namespace DogLife
         static readonly int Blend = Shader.PropertyToID("_AnimBlend");
         enum Motion { Rest, Walk, Run, Crouch, Stretch, Death }
         Motion current;
-        float elapsed, transition, stillTime, nextStretch, deathTime;
+        float elapsed, transition, stillTime, nextStretch, deathTime, blendSeconds;
         bool dying;
         Vector4 previousFrame = new Vector4(289,289,0,0);
         Vector4 currentFrame = new Vector4(289,289,0,0);
@@ -25,10 +25,12 @@ namespace DogLife
         void OnEnable()
         {
             current=Motion.Rest; elapsed=stillTime=deathTime=0; transition=1; dying=false;
+            blendSeconds=transitionDuration;
             previousFrame=currentFrame=new Vector4(289,289,0,0);
             ScheduleStretch();
             ResetGrounding();
             ResetCastAnticipation();
+            ResetBark();
         }
         void ScheduleStretch()
         {
@@ -40,12 +42,17 @@ namespace DogLife
             if(next==current)return;
             // 연속해서 방향을 바꿔도 직전의 혼합된 자세에서 다음 동작을 시작합니다.
             CaptureTransitionPose();
+            // 판다의 앉기 전환만 여유를 주고 다른 동작과 캐릭터의 속도는 유지합니다.
+            blendSeconds=ActiveSkeleton && ActiveSkeleton.sittingTransitionSeconds>0
+                && (next==Motion.Crouch || current==Motion.Crouch)
+                ? ActiveSkeleton.sittingTransitionSeconds : transitionDuration;
             previousFrame=currentFrame; current=next; elapsed=transition=0;
         }
         public void BeginDeath()
         {
             if(dying)return;
             ResetCastAnticipation();
+            ResetBark();
             dying=true; deathTime=0; Select(Motion.Death);
         }
         // 미리 배치한 테스트 시체는 재생 첫 프레임부터 사망 동작의 마지막 자세를 씁니다.
@@ -60,11 +67,12 @@ namespace DogLife
         {
             if(dead)BeginDeath();
             AdvanceCastAnticipation(grounded, dashing, attacking, dead);
+            AdvanceBark(grounded, dashing, attacking, dead);
             // 올라타기는 보행 주기를 멈추고 네 발의 목표점을 순서대로 짚습니다.
             if(!dying && motor && motor.IsMantling)
             {
                 Select(Motion.Rest);currentFrame=new Vector4(289,289,0,0);
-                transition=Mathf.Min(1,transition+Time.deltaTime/transitionDuration);
+                transition=Mathf.Min(1,transition+Time.deltaTime/blendSeconds);
                 Write(properties);return;
             }
             float speed = new Vector2(localVelocity.x, localVelocity.z).magnitude;
@@ -73,7 +81,7 @@ namespace DogLife
             else
             {
                 bool moving=speed>.12f;
-                bool available=grounded&&!dashing&&!attacking&&!crouching&&!moving&&!IsCastAnticipating;
+                bool available=grounded&&!dashing&&!attacking&&!crouching&&!moving&&!IsCastAnticipating&&!IsBarking;
                 if(!available)ScheduleStretch();
                 else stillTime+=dt;
                 Motion next=Motion.Rest;
@@ -87,7 +95,7 @@ namespace DogLife
                 else if(available && (current==Motion.Stretch || stillTime>=nextStretch))next=Motion.Stretch;
                 if(current==Motion.Stretch && elapsed>=4.3f){next=Motion.Rest;ScheduleStretch();}
                 // 시전 예고는 한 번만 재생하고, 끝나면 기존 보행 선택으로 돌아갑니다.
-                if(IsCastAnticipating)next=Motion.Rest;
+                if(IsCastAnticipating||IsBarking)next=Motion.Rest;
                 // 점프·대시는 제공된 보행을 억지로 반복하지 않고 현재 자세를 유지합니다.
                 if(grounded&&!dashing)Select(next);
                 if(!grounded||dashing){Write(properties);return;}
@@ -96,7 +104,7 @@ namespace DogLife
             if(current==Motion.Walk)rate=Mathf.Clamp(speed/2f,.55f,1.6f);
             if(current==Motion.Run)rate=Mathf.Clamp(speed/4f,.65f,1.6f);
             elapsed+=dt*rate;
-            transition=Mathf.Min(1,transition+dt/transitionDuration);
+            transition=Mathf.Min(1,transition+dt/blendSeconds);
             switch(current)
             {
                 case Motion.Walk: currentFrame=Sample(0,81,elapsed,true);break;
@@ -119,6 +127,7 @@ namespace DogLife
             properties.SetVector(Frames,currentFrame);
             properties.SetVector(Previous,previousFrame);
             properties.SetFloat(Blend,Mathf.SmoothStep(0,1,transition));
+            properties.SetFloat(BarkJaw, BarkJawWeight);
             ApplyGrounding(properties);
         }
     }

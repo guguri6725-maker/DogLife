@@ -3,10 +3,13 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
     Properties
     {
         _CoatTint ("Coat tint", Vector) = (.67,.40,.19,1)
+        [Toggle] _UseMeshCoat ("Use character UV coat", Float) = 0
+        _CoatMap ("Character coat", 2D) = "white" {}
         _Ember ("Shadow amber", Color) = (.43,.235,.16,1)
         _Amber ("Honey", Color) = (1,.655,.41,1)
         _Light ("Gold glints", Color) = (1,.875,.665,1)
         [HideInInspector] _HitFlash ("Hit flash", Range(0,1)) = 0
+        [HideInInspector] _BarkJaw ("Bark jaw", Range(0,1)) = 0
         _GrainSize ("Grain radius", Range(.001,.01)) = .0032
         _Density ("Opacity", Range(.1,1.5)) = .9
         _SurfaceOpacity ("Surface Opacity", Range(0,1)) = 1
@@ -41,8 +44,8 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
             float4x4 _SkinMatrices[29];
             sampler2D _BoneMotion;
             float4 _BoneMotion_TexelSize,_AnimFrames,_AnimPrevious;
-            struct appdata { float4 vertex:POSITION; float3 normal:NORMAL; float4 uv:TEXCOORD0; float4 bones:TEXCOORD1; float4 weights:TEXCOORD2; };
-            struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 tint:TEXCOORD1; UNITY_FOG_COORDS(2) float3 dissolvePosition:TEXCOORD3; };
+            struct appdata { float4 vertex:POSITION; float3 normal:NORMAL; float4 uv:TEXCOORD0; float4 bones:TEXCOORD1; float4 weights:TEXCOORD2; float2 coatUV:TEXCOORD3; };
+            struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 tint:TEXCOORD1; UNITY_FOG_COORDS(2) float3 dissolvePosition:TEXCOORD3; float2 coatUV:TEXCOORD4; float lighting:TEXCOORD5; };
             float2 turn(float2 p,float angle)
             {
                 float s,c;sincos(angle,s,c);return float2(c*p.x-s*p.y,s*p.x+c*p.y);
@@ -109,6 +112,8 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
                 // 카메라가 움직여도 몸의 같은 부분에서 해체가 이어지도록 원본 좌표를 사용합니다.
                 o.dissolvePosition=p;
                 float3 coat=shibaCoat(p,n);
+                float3 jawDirection=n;
+                shibaBarkJaw(p,n,jawDirection);
                 animate(p,n,v.bones,v.weights);
                 p=pose(p,seed);
                 // 아직 해체되지 않은 표면은 출발 위치에 남아 부분적으로 흩어집니다.
@@ -120,6 +125,8 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
                 float front=saturate(facing);
                 float upper=saturate(n.y*.5+.5);
                 float3 colour=shibaLighting(coat,n);
+                o.coatUV=v.coatUV;
+                o.lighting=shibaLighting(float3(1,1,1),n).r;
                 float rim=pow(1-saturate(abs(facing)),2);
                 float opacity=_Density*(.19+.70*front+.1*upper);
                 float tailOpacity=_Density*(.12+.45*front+.80*rim)*lerp(.12,1,smoothstep(-.15,.15,facing));
@@ -137,7 +144,9 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
                 // 사망 시 입자와 같은 시점에 표면도 서서히 사라집니다.
                 float noise=frac(52.9829189*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715))));
                 clip(i.tint.a-noise-.001);
-                half4 c=half4(shibaHitFlash(i.tint.rgb),1);
+                float3 colour=i.tint.rgb;
+                if (_UseMeshCoat > .5) colour=spiritTextureCoat(tex2D(_CoatMap,i.coatUV).rgb,i.dissolvePosition)*i.lighting;
+                half4 c=half4(shibaHitFlash(colour),1);
                 UNITY_APPLY_FOG(i.fogCoord,c);return c;
             }
             ENDCG

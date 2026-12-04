@@ -11,6 +11,9 @@ namespace DogLife
         [SerializeField] SpriteRenderer groundShadow;
         [SerializeField] ParticleSystem sparks;
         [SerializeField] SpiritGroundPulse groundPulse;
+        [SerializeField] ValleyWhirlwindPreview whirlwindPreview;
+        [SerializeField, Tooltip("SpringValley 솔로 테스트에서 저장된 캐릭터 대신 씬에 연결한 메시·재질·뼈대를 사용합니다.")]
+        bool useSceneAppearance;
         [SerializeField, Tooltip("정령 활의 장전·비행에 함께 사용하는 화살 프리팹")]
         BowFlightVisual arrowVisual;
         internal BowFlightVisual ArrowVisual => arrowVisual;
@@ -55,7 +58,10 @@ namespace DogLife
         void Awake()
         {
             particleProperties = new MaterialPropertyBlock();
-            ValleyCharacterProfile.ApplySaved(particleBody, particleProperties);
+            // 씬 테스트용 외형만 고정하며, 다른 씬과 멀티 플레이는 저장된 캐릭터를 사용합니다.
+            bool sceneAppearance = useSceneAppearance && !ValleyNetworkRules.Active
+                && gameObject.scene.path == "Assets/Scenes/SpringValley/SpringValley.unity";
+            if (!sceneAppearance) ValleyCharacterProfile.ApplySaved(particleBody, particleProperties);
             restingBounds = particleBody.localBounds;
             motor = GetComponent<PlayerMotor>();
             splitBlades = GetComponent<ValleySplitBlades>();
@@ -224,6 +230,7 @@ namespace DogLife
             // 공격에 쓰던 프리팹 한 개를 대기 중에도 재사용하며 교체·해제·사망 때 숨깁니다.
             var equipped = inventory.EquippedWeapon;
             bool showSword = equipped && equipped.weaponCategory == InventoryWeapon.WeaponCategory.Sword
+                && !(whirlwindPreview && whirlwindPreview.IsPlaying)
                 && !(splitBlades && splitBlades.OwnsSwordVisual)
                 && !(potionUse && potionUse.IsHolding)
                 && combat.isActiveAndEnabled && motor.isActiveAndEnabled
