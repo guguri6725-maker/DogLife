@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace DogLife
 {
-    public enum ValleyActiveSkill { None, SplitBlades, Whirlwind, DefiantBark, Fury }
+    public enum ValleyActiveSkill { None, SplitBlades, Whirlwind, DefiantBark, Fury, BambooCage, BambooShove, AxeHook }
 
     [Serializable]
     public struct ValleyActiveSkills : INetworkStruct
@@ -14,11 +14,14 @@ namespace DogLife
         public ValleyActiveSkill At(int slot) => slot == 0 ? q : slot == 1 ? e : ValleyActiveSkill.None;
         public int SlotOf(ValleyActiveSkill skill) => skill == ValleyActiveSkill.None ? -1 : q == skill ? 0 : e == skill ? 1 : -1;
         public static bool Available(ValleyActiveSkill skill, string characterId) =>
-            (skill == ValleyActiveSkill.SplitBlades || skill == ValleyActiveSkill.Whirlwind || skill == ValleyActiveSkill.DefiantBark || skill == ValleyActiveSkill.Fury)
-            && (characterId == "shiba" || string.IsNullOrEmpty(characterId));
-        public static string Label(ValleyActiveSkill skill) => skill == ValleyActiveSkill.SplitBlades ? "분열검"
-            : skill == ValleyActiveSkill.Whirlwind ? "휠윈드" : skill == ValleyActiveSkill.DefiantBark ? "불굴의 짖음"
-            : skill == ValleyActiveSkill.Fury ? "분풀이" : "";
+            ((skill == ValleyActiveSkill.SplitBlades || skill == ValleyActiveSkill.Whirlwind || skill == ValleyActiveSkill.DefiantBark || skill == ValleyActiveSkill.Fury)
+            && (characterId == "shiba" || string.IsNullOrEmpty(characterId)))
+            || ((skill == ValleyActiveSkill.BambooCage || skill == ValleyActiveSkill.BambooShove
+                || skill == ValleyActiveSkill.DefiantBark || skill == ValleyActiveSkill.AxeHook) && characterId == "panda");
+        public static string Label(ValleyActiveSkill skill) => skill == ValleyActiveSkill.SplitBlades ? "소환 박치기"
+            : skill == ValleyActiveSkill.Whirlwind ? "휠윈드" : skill == ValleyActiveSkill.DefiantBark ? "무기 강화"
+            : skill == ValleyActiveSkill.Fury ? "분풀이" : skill == ValleyActiveSkill.BambooCage ? "대나무 감옥"
+            : skill == ValleyActiveSkill.BambooShove ? "대나무 밀쳐내기" : skill == ValleyActiveSkill.AxeHook ? "포획 도끼" : "";
         public static bool Pressed(int slot) => slot == 0 ? Input.GetKeyDown(KeyCode.Q) : slot == 1 && Input.GetKeyDown(KeyCode.E);
 
         public void Assign(int slot, ValleyActiveSkill skill)

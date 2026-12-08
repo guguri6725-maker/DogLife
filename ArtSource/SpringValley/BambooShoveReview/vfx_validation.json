@@ -1,0 +1,66 @@
+{
+  "scope": "SpringValley solo scene Q bamboo cage and R bamboo shove effects",
+  "authored": "All particle systems, line renderers, materials and component references created/configured through Unity Hierarchy and Inspector MCP tools.",
+  "cage": {
+    "dust": 96,
+    "chips": 46,
+    "leaves": 68,
+    "maximumGap": 0,
+    "rotationEnabled": true
+  },
+  "shoveImpact": {
+    "age": 0.840494633,
+    "hits": 2,
+    "particles": {
+      "charge": 10,
+      "gust": 22,
+      "wake": 28,
+      "impact": 18,
+      "impactLeaves": 14
+    },
+    "targets": [
+      {
+        "name": "Opponent Player Dummy",
+        "health": 97,
+        "position": "(297.898, 14.335, 20.325)"
+      },
+      {
+        "name": "Opponent Sword Attacker",
+        "health": 97,
+        "position": "(296.724, 14.373, 20.691)"
+      }
+    ]
+  },
+  "shoveCleanup": {
+    "counts": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "casting": false,
+    "pose": false,
+    "arcsVisible": false
+  },
+  "cancelAndFracture": {
+    "chargeBefore": 12,
+    "chargeAfter": 0,
+    "gustAfter": 0,
+    "wakeAfter": 0,
+    "impactAfter": 0,
+    "casting": false,
+    "arcsVisible": false,
+    "cageDestroyed": true,
+    "cageEffectsDestroyed": true,
+    "orphanFragments": 0
+  },
+  "consoleErrors": 0,
+  "consoleWarnings": 0,
+  "captures": [
+    "ArtSource/SpringValley/BambooReview/summon_vfx_final.png",
+    "ArtSource/SpringValley/BambooShoveReview/shove_vfx_hit_final.png"
+  ]
+}

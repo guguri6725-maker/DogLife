@@ -15,6 +15,7 @@ namespace DogLife
         public LineRenderer bladeSweep;
         public Renderer launchGlint;
         public bool playOnce;
+        [Min(0)] public float cooldown = 12;
         [Min(.5f)] public float spinDuration = 3f;
         [Range(180, 1080)] public float degreesPerSecond = 600;
         [Min(.6f)] public float gripRadius = .88f;
@@ -39,6 +40,11 @@ namespace DogLife
         ValleyNetworkActor actor;
         bool awaitingStart;
         float requestedAt;
+        float nextReady;
+
+        // 솔로는 로컬 시간, 멀티는 방장이 승인한 재사용 타이머를 표시합니다.
+        public float CooldownRemaining => ValleyNetworkRules.Active
+            ? actor && actor.Ready ? actor.WhirlwindCooldownRemaining : 0 : Mathf.Max(0, nextReady - Time.time);
 
         public bool IsPlaying => playing || awaitingStart;
         internal float Duration => (castPreview && castPreview.bodyAnimation
@@ -87,10 +93,12 @@ namespace DogLife
                 actor.StartWhirlwind(EquippedSlot);
                 return true;
             }
-            return Begin(0, spirit.RestingSwordFacing);
+            if (!Begin(0, spirit.RestingSwordFacing)) return false;
+            nextReady = Time.time + cooldown;
+            return true;
         }
 
-        internal bool CanBegin() => !playing && EquippedSlot >= 0 && isActiveAndEnabled && castPreview
+        internal bool CanBegin() => !playing && CooldownRemaining <= 0 && EquippedSlot >= 0 && isActiveAndEnabled && castPreview
             && castPreview.CanStartState() && spirit && spirit.isActiveAndEnabled && sword && HasSword
             && gameObject.scene.name != "ValleyLobby" && (!splitBlades || !splitBlades.OwnsSwordVisual)
             && (!castPreview.potionUse || !castPreview.potionUse.IsHolding);

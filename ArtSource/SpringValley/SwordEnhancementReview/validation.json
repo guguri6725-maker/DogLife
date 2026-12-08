@@ -1,0 +1,129 @@
+{
+  "date": "2026-12-07",
+  "effect": {
+    "name": "검 강화",
+    "castSeconds": 0.7,
+    "duration": 4,
+    "damageBonus": 0.2,
+    "cooldown": 14,
+    "damageSources": [
+      "기본 검 공격",
+      "휠윈드"
+    ]
+  },
+  "archive": "Assets/Prefabs/SpringValley/Skills/Archive/Shiba_DefiantBark_OriginalPlayer.prefab",
+  "soloStart": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "wired": true,
+        "hasSword": true,
+        "started": true,
+        "remaining": 0,
+        "cooldown": 14,
+        "grounded": true,
+        "canStart": false,
+        "previousSkills": {
+          "q": 1,
+          "e": 2
+        }
+      },
+      "compiler": "codedom"
+    }
+  },
+  "soloDamage": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "beforeRelease": 0,
+        "afterRelease": 4,
+        "swordDamage": 12,
+        "nonWeaponDamage": 10,
+        "shield": 0,
+        "slowed": 0,
+        "oldVfxEnabled": true
+      },
+      "compiler": "codedom"
+    }
+  },
+  "expiry": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "beforeExpiry": [
+          {
+            "visible": true,
+            "fill": 0.87
+          }
+        ],
+        "remaining": 0,
+        "damageAfterExpiry": 10,
+        "maxAuraAfterExpiry": 0
+      },
+      "compiler": "codedom"
+    }
+  },
+  "hostActivation": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": "{ started = True, host = True, buffSeconds = 4, cooldown = 14, shield = 0, slowTargets = 0, oldVfx = False, position = (297.30, 15.19, 17.59), weapon = Sword, weaponDamage = 10 }",
+      "compiler": "codedom"
+    }
+  },
+  "hostWhirlwind": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "host": true,
+        "remaining": 4,
+        "colliderContacts": 1,
+        "position": "(300.00, 80.00, 202.00)",
+        "bounds": "(300.00, 80.00, 202.00)",
+        "hpBefore": 30,
+        "hpAfter": 18,
+        "spinDamage": 12,
+        "baseSpin": 10
+      },
+      "compiler": "codedom"
+    }
+  },
+  "hostMelee": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "host": true,
+        "enhancedMelee": 12,
+        "expiredMelee": 10,
+        "expiredSpin": 10,
+        "remaining": 0
+      },
+      "compiler": "codedom"
+    }
+  },
+  "campaign": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "scene": "PracticeTutorial",
+        "hasNewSkill": false,
+        "hit": true,
+        "damage": 10,
+        "materialEnhancement": 0,
+        "shaderErrors": false
+      },
+      "compiler": "codedom"
+    }
+  },
+  "networkLimit": "Photon host tested in Editor; second client not connected.",
+  "screenshots": [
+    "lobby_sword_enhancement.png",
+    "sword_aura_final.png"
+  ]
+}

@@ -5,6 +5,10 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
         _CoatTint ("Coat tint", Vector) = (.67,.40,.19,1)
         [Toggle] _UseMeshCoat ("Use character UV coat", Float) = 0
         _CoatMap ("Character coat", 2D) = "white" {}
+        [Toggle] _ShibaEyes ("Shiba eyes", Float) = 0
+        _EyeLeft ("Left eye centre", Vector) = (-.123,1.252,.621,0)
+        _EyeRight ("Right eye centre", Vector) = (.089,1.252,.663,0)
+        _EyeSize ("Eye width height depth", Vector) = (.038,.028,.035,0)
         _Ember ("Shadow amber", Color) = (.43,.235,.16,1)
         _Amber ("Honey", Color) = (1,.655,.41,1)
         _Light ("Gold glints", Color) = (1,.875,.665,1)
@@ -30,6 +34,8 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
         Tags { "Queue"="AlphaTest" "RenderType"="TransparentCutout" "DisableBatching"="True" }
         Pass
         {
+            // 털과 몸 표면이 동일한 방향광 정보를 사용하도록 조명 패스를 맞춥니다.
+            Tags { "LightMode"="ForwardBase" "PassFlags"="OnlyDirectional" }
             Cull Off ZWrite On ZTest LEqual
             CGPROGRAM
             #pragma target 3.5
@@ -146,6 +152,8 @@ Shader "DogLife/Spring Valley/Golden Shiba Surface"
                 clip(i.tint.a-noise-.001);
                 float3 colour=i.tint.rgb;
                 if (_UseMeshCoat > .5) colour=spiritTextureCoat(tex2D(_CoatMap,i.coatUV).rgb,i.dissolvePosition)*i.lighting;
+                // 정점 밀도와 관계없이 매끈한 눈 윤곽을 표면 픽셀에서 계산합니다.
+                colour=lerp(colour,shibaEyeColour(i.dissolvePosition)*i.lighting,shibaEye(i.dissolvePosition));
                 half4 c=half4(shibaHitFlash(colour),1);
                 UNITY_APPLY_FOG(i.fogCoord,c);return c;
             }

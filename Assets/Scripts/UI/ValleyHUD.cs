@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace DogLife
 {
     // 디자인과 참조는 Hierarchy/Inspector에 보관하고 이 컴포넌트는 상태만 갱신합니다.
-    public sealed class ValleyHUD : MonoBehaviour
+    public sealed partial class ValleyHUD : MonoBehaviour
     {
         [Header("게임 상태")]
         public CombatHealth playerHealth, bossHealth;
@@ -31,6 +31,10 @@ namespace DogLife
         public Text qSkill, eSkill;
         public Image qSkillIcon, eSkillIcon;
         public Sprite whirlwindIcon, barkIcon;
+        public Sprite swordEnhancementIcon;
+        public Sprite axeEnhancementIcon;
+        public Sprite bambooCageIcon, bambooShoveIcon, axeHookIcon;
+        public Sprite summonHeadbuttIcon, furyIcon;
         ValleySplitBlades splitBlades;
         ValleyActiveSkills displayedSkills;
         bool skillIconsReady;
@@ -64,6 +68,7 @@ namespace DogLife
         void Awake()
         {
             if (motor) splitBlades = motor.GetComponent<ValleySplitBlades>();
+            InitializeSkillCooldowns();
             // 지도는 Hierarchy의 별도 오버레이로 표시하며 기본 미니맵 크기는 유지합니다.
             if (mapOverlayGroup) mapOverlayGroup.alpha = 0;
             // 원본 머티리얼을 오염시키지 않고 HUD 인스턴스만 출렁이게 합니다.
@@ -82,12 +87,18 @@ namespace DogLife
         {
             // 그림과 원형 마스크는 Hierarchy에 두고 장착 상태만 바꿉니다.
             var sprite = skill == ValleyActiveSkill.Whirlwind ? whirlwindIcon
-                : skill == ValleyActiveSkill.DefiantBark || skill == ValleyActiveSkill.Fury ? barkIcon : null;
+                : skill == ValleyActiveSkill.SplitBlades ? summonHeadbuttIcon
+                : skill == ValleyActiveSkill.DefiantBark ? (ValleyCharacterProfile.Load()?.characterId == "panda" ? axeEnhancementIcon : swordEnhancementIcon)
+                : skill == ValleyActiveSkill.BambooCage ? bambooCageIcon
+                : skill == ValleyActiveSkill.BambooShove ? bambooShoveIcon
+                : skill == ValleyActiveSkill.AxeHook ? axeHookIcon
+                : skill == ValleyActiveSkill.Fury ? furyIcon : null;
             bool illustrated = icon && sprite;
             if (icon)
             {
                 icon.sprite = illustrated ? sprite : null;
-                icon.color = skill == ValleyActiveSkill.Fury ? new Color(1, .30f, .16f) : Color.white;
+                // 로비와 같은 원본 색으로 그려 이중으로 붉게 물들지 않게 합니다.
+                icon.color = Color.white;
                 icon.enabled = illustrated;
             }
             if (label) label.text = illustrated ? "" : ValleyActiveSkills.Label(skill);
@@ -162,6 +173,7 @@ namespace DogLife
                 displayedSkills = skills;
                 skillIconsReady = true;
             }
+            UpdateSkillCooldowns();
             float dash = motor ? motor.DashRemaining : 0;
             if (dashGroup) dashGroup.alpha = Mathf.MoveTowards(dashGroup.alpha, dash > 0 ? 1 : 0, dt * 8);
             int tenth = Mathf.CeilToInt(dash * 10);
@@ -176,13 +188,21 @@ namespace DogLife
             bossDisplay = boss;
             if (Time.unscaledTime >= trailWait) bossDelayed = Mathf.MoveTowards(bossDelayed, boss, dt * .45f);
             SetFill(bossFill, boss); SetFill(bossTrail, bossDelayed);
-            if (mapMarker && player && mapCamera)
+            if ((mapMarker || mapOverlayMarker) && player && mapCamera)
             {
                 // 카메라의 실제 투영을 사용해 지도 종횡비가 달라도 위치가 맞습니다.
                 var projected = mapCamera.WorldToViewportPoint(player.position);
                 var uv = new Vector2(Mathf.Clamp01(projected.x), Mathf.Clamp01(projected.y));
-                mapMarker.anchorMin = mapMarker.anchorMax = uv;
-                if (mapOverlayMarker) mapOverlayMarker.anchorMin = mapOverlayMarker.anchorMax = uv;
+                if (mapMarker) mapMarker.anchorMin = mapMarker.anchorMax = uv;
+                if (mapOverlayMarker)
+                {
+                    mapOverlayMarker.anchorMin = mapOverlayMarker.anchorMax = uv;
+                    // 큰 지도의 흰 점은 내 위치, 위쪽 화살표는 카메라가 바라보는 방향입니다.
+                    Vector3 forward = Vector3.ProjectOnPlane(view ? view.forward : player.forward, Vector3.up);
+                    Vector3 heading = mapCamera.WorldToViewportPoint(player.position + forward) - projected;
+                    if (heading.sqrMagnitude > .000001f)
+                        mapOverlayMarker.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(heading.x, heading.y) * Mathf.Rad2Deg);
+                }
             }
             // 전투·이동·커서는 건드리지 않고 M으로 지도만 켜고 끕니다.
             bool mapBlocked = hidden || SkillWindow.BlocksGameplayInput || (playerHealth && playerHealth.Dead);

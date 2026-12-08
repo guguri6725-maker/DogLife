@@ -31,6 +31,7 @@ namespace DogLife
             ResetGrounding();
             ResetCastAnticipation();
             ResetBark();
+            ClearBambooShovePose();
         }
         void ScheduleStretch()
         {
@@ -53,6 +54,7 @@ namespace DogLife
             if(dying)return;
             ResetCastAnticipation();
             ResetBark();
+            ClearBambooShovePose();
             dying=true; deathTime=0; Select(Motion.Death);
         }
         // 미리 배치한 테스트 시체는 재생 첫 프레임부터 사망 동작의 마지막 자세를 씁니다.
@@ -81,7 +83,7 @@ namespace DogLife
             else
             {
                 bool moving=speed>.12f;
-                bool available=grounded&&!dashing&&!attacking&&!crouching&&!moving&&!IsCastAnticipating&&!IsBarking;
+                bool available=grounded&&!dashing&&!attacking&&!crouching&&!moving&&!IsCastAnticipating&&!IsBarking&&!IsBambooShoving;
                 if(!available)ScheduleStretch();
                 else stillTime+=dt;
                 Motion next=Motion.Rest;

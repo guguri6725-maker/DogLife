@@ -144,7 +144,7 @@ namespace DogLife
             EndDrag(); HideTooltip(); draggingCorpseItem = true;
             var size = Vector2.Scale(entry.weapon ? WeaponFootprint(entry.weapon) : Vector2Int.one, cellSize);
             dragGhost.sizeDelta = size;
-            PaintItemIcon(dragIcon, entry.weapon, entry.potions > 0, itemAtlas, size - Vector2.one * 8);
+            PaintItemIcon(dragIcon, entry.weapon, entry.potions > 0, itemAtlas, size - Vector2.one * 8, axeIcon);
             dragGhost.gameObject.SetActive(true); MoveDrag(e);
         }
         public void ShowCorpseTooltip(SoloPlayerCorpse.BagEntry entry)

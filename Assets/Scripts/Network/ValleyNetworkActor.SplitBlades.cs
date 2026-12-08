@@ -3,98 +3,127 @@ using UnityEngine;
 
 namespace DogLife
 {
+    public struct ValleySummonShot : INetworkStruct
+    {
+        public Vector3 Origin, Heading, EndPoint, Contact;
+        public float EndAge, DropHeight;
+        public NetworkBool Impact;
+    }
+
     public sealed partial class ValleyNetworkActor
     {
-        // Store the start tick so a newly observing peer can reconstruct the current formation.
+        // 방장이 시작/충돌/쿨타임을 확정하고, 관찰자는 동일한 소환 동작을 재구성합니다.
         [Networked] int SplitStartTick { get; set; }
-        int presentedSplitTick, releasedSplitTick;
+        [Networked] Vector3 SplitOrigin { get; set; }
+        [Networked] Vector3 SplitHeading { get; set; }
+        [Networked] float SplitReleaseAge { get; set; }
+        [Networked] int SplitShotCount { get; set; }
+        [Networked, Capacity(ValleySplitBlades.Capacity)] NetworkArray<ValleySummonShot> SplitShots => default;
+        [Networked] TickTimer SplitCooldown { get; set; }
+        int presentedSplitTick;
         ValleySplitBlades splitSkill;
         ValleySplitBlades SplitSkill => splitSkill ? splitSkill : splitSkill = motor.GetComponent<ValleySplitBlades>();
         float SplitElapsed => Mathf.Max(0, (Runner.Tick.Raw - (SplitStartTick - 1)) * Runner.DeltaTime);
-
-        internal void StartSplitBlades(int slot) => RPC_StartSplit(slot);
+        internal float SplitCooldownRemaining => SplitCooldown.RemainingTime(Runner) ?? 0;
+        // 소환체가 멀리 달려가도 준비가 끝났으면 다른 스킬을 계속 사용할 수 있습니다.
+        bool SplitBlocksAction => SplitStartTick != 0 && SplitReleaseAge < 0;
+        internal void StartSplitBlades(int slot, Vector3 forward) => RPC_StartSplit(slot, forward);
         internal void FireSplitBlades(Ray ray, int count) => RPC_FireSplit(ray.origin, ray.direction, count);
+        internal void CancelSplitBlades() => RPC_CancelSplit();
 
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
-        void RPC_StartSplit(int slot)
+        void RPC_CancelSplit()
         {
-            if (SplitStartTick != 0) return;
-            if (!Ready || ReturningToLobby || BarkStartTick != 0 || ActiveSkills.At(slot) != ValleyActiveSkill.SplitBlades || !SplitSkill || !SplitSkill.CanBegin())
-            {
-                RPC_CancelLocalSplit();
-                return;
-            }
-            SplitStartTick = Runner.Tick.Raw + 1;
-            SplitSkill.Begin(0);
+            if (!Ready) return;
+            // 이미 달려 나간 소환체는 유지하고, 발사 전 준비 상태만 방장에서 취소합니다.
+            if (SplitStartTick != 0 && SplitReleaseAge >= 0)
+            { RPC_CancelLocalSplit(); return; }
+            SplitStartTick = 0; SplitReleaseAge = -1; SplitShotCount = 0;
+            presentedSplitTick = 0;
+            if (SplitSkill) SplitSkill.ClearCharge();
+            RPC_CancelLocalSplit();
         }
 
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        void RPC_StartSplit(int slot, Vector3 forward)
+        {
+            if (!Ready || ReturningToLobby || Health.Dead || SplitBlocksAction || BambooBlocksAction
+                || BarkStartTick != 0 || WhirlwindStartTick != 0 || searchTarget
+                || ActiveSkills.At(slot) != ValleyActiveSkill.SplitBlades || !SplitSkill || !SplitSkill.CanBegin()
+                || !SplitCooldown.ExpiredOrNotRunning(Runner) || !Finite(forward)
+                || forward.sqrMagnitude < .9f || forward.sqrMagnitude > 1.1f)
+            { RPC_CancelLocalSplit(); return; }
+            SplitHeading = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
+            if (SplitHeading.sqrMagnitude < .5f) { RPC_CancelLocalSplit(); return; }
+            SplitOrigin = SplitSkill.SpawnPoint(SplitHeading);
+            SplitStartTick = Runner.Tick.Raw + 1; SplitReleaseAge = -1; SplitShotCount = 0;
+            for (int i = 0; i < ValleySplitBlades.Capacity; i++) SplitShots.Set(i, new ValleySummonShot { EndAge = -1 });
+            SplitSkill.Begin(0, SplitOrigin, SplitHeading, SplitSkill.SummonTint());
+            presentedSplitTick = SplitStartTick;
+        }
         [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority)]
-        void RPC_CancelLocalSplit() { if (SplitSkill) SplitSkill.ClearCharge(); }
+        void RPC_CancelLocalSplit() { if (SplitSkill) SplitSkill.RejectRequest(); }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        void RPC_FireSplit(Vector3 origin, Vector3 forward, int requestedCount)
+        {
+            if (!Ready || ReturningToLobby || Health.Dead || SplitStartTick == 0 || SplitReleaseAge >= 0
+                || !SplitSkill || (potion && potion.IsHolding) || searchTarget
+                || !Finite(origin) || !Finite(forward) || forward.sqrMagnitude < .9f || forward.sqrMagnitude > 1.1f
+                || (origin - motor.transform.position).sqrMagnitude > 15 * 15)
+            { RPC_CancelLocalSplit(); return; }
+            // 대기 시간으로 모인 수는 방장 시계로 제한하고 발사 방향은 이 순간에 확정합니다.
+            SplitReleaseAge = SplitElapsed;
+            SplitShotCount = Mathf.Clamp(requestedCount, 1, SplitSkill.CountAt(SplitReleaseAge));
+            SplitSkill.Release(SplitReleaseAge, SplitShotCount, forward, SplitSkill.ResolveAim(new Ray(origin, forward)));
+            for (int i = 0; i < SplitShotCount; i++) SplitShots.Set(i, new ValleySummonShot {
+                Origin = SplitSkill.PositionAt(i), Heading = SplitSkill.HeadingAt(i), DropHeight = SplitSkill.DropHeightAt(i), EndAge = -1
+            });
+            SplitCooldown = TickTimer.CreateFromSeconds(Runner, SplitSkill.Cooldown);
+        }
 
         internal void SyncSplitCharge(ValleySplitBlades skill)
         {
             if (Health.Dead || ReturningToLobby || (potion && potion.IsHolding))
             {
                 if (HasStateAuthority) SplitStartTick = 0;
-                if (skill.OwnsSwordVisual) skill.ClearCharge();
-                presentedSplitTick = 0;
-                return;
+                skill.ClearCharge(); presentedSplitTick = 0; return;
             }
             if (SplitStartTick == 0)
             {
-                if (presentedSplitTick != 0 && !IsLocal) skill.ClearCharge();
-                presentedSplitTick = 0;
-                return;
+                if (presentedSplitTick != 0) skill.ClearCharge();
+                presentedSplitTick = 0; return;
             }
-            if (SplitStartTick == presentedSplitTick || SplitStartTick == releasedSplitTick) return;
-            presentedSplitTick = SplitStartTick;
-            skill.Begin(SplitElapsed);
-        }
-
-        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
-        void RPC_FireSplit(Vector3 origin, Vector3 forward, int requestedCount)
-        {
-            if (!Ready || ReturningToLobby || Health.Dead || SplitStartTick == 0 || (potion && potion.IsHolding)
-                || !Finite(origin) || !Finite(forward) || forward.sqrMagnitude < .9f || forward.sqrMagnitude > 1.1f
-                || (origin - motor.transform.position).sqrMagnitude > 15 * 15)
+            if (presentedSplitTick != SplitStartTick)
             {
-                SplitStartTick = 0;
-                if (SplitSkill) SplitSkill.ClearCharge();
-                RPC_CancelLocalSplit();
-                return;
+                skill.Begin(SplitElapsed, SplitOrigin, SplitHeading, skill.SummonTint());
+                presentedSplitTick = SplitStartTick;
             }
-            // Only the server selects a hurtbox and caps the count against its own clock.
-            int count = Mathf.Clamp(requestedCount, 1, SplitSkill.CountAt(SplitElapsed + Runner.DeltaTime));
-            SplitSkill.ResolveAim(new Ray(origin, forward), out var point, out var target);
-            var targetObject = target ? target.GetComponentInParent<NetworkObject>() : null;
-            var offset = target ? target.transform.InverseTransformPoint(point) : Vector3.zero;
-            int tick = SplitStartTick;
-            SplitStartTick = 0;
-            SplitSkill.Launch(count, point, forward, target, offset, tick);
-            RPC_ShowSplitVolley(tick, count, point, forward, targetObject ? targetObject.Id : default, offset);
-        }
-
-        [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
-        void RPC_ShowSplitVolley(int tick, int count, Vector3 point, Vector3 forward, NetworkId targetId, Vector3 offset)
-        {
-            releasedSplitTick = tick;
-            if (HasStateAuthority || !SplitSkill || ReturningToLobby || Health.Dead) return;
-            CombatHealth target = null;
-            if (targetId.IsValid && Runner.TryFindObject(targetId, out var obj))
+            if (!HasStateAuthority && SplitReleaseAge >= 0)
             {
-                var player = obj.GetComponent<ValleyNetworkActor>();
-                target = player ? player.Health : obj.GetComponent<CombatHealth>();
+                if (!skill.IsReleased)
+                {
+                    skill.Release(SplitReleaseAge, SplitShotCount, SplitHeading, SplitOrigin + SplitHeading * 100);
+                    for (int i = 0; i < SplitShotCount; i++) skill.SetLaunch(i, SplitShots[i].Origin, SplitShots[i].Heading, SplitShots[i].DropHeight);
+                }
+                for (int i = 0; i < SplitShotCount; i++)
+                    skill.ApplyNetworkEnd(i, SplitShots[i].EndAge, SplitShots[i].EndPoint, SplitShots[i].Impact, SplitShots[i].Contact);
             }
-            SplitSkill.Launch(count, point, forward, target, offset, tick);
+            skill.Advance(SplitElapsed, HasStateAuthority);
+            if (HasStateAuthority)
+            {
+                for (int i = 0; i < SplitShotCount; i++)
+                {
+                    var shot = SplitShots[i];
+                    shot.EndAge = skill.FinishAgeAt(i); shot.EndPoint = skill.PositionAt(i); shot.Impact = skill.ImpactAt(i);
+                    shot.Contact = skill.ContactAt(i);
+                    SplitShots.Set(i, shot);
+                }
+                if (!skill.IsActive) SplitStartTick = 0;
+            }
         }
-
-        internal void ReportSplitHit(int volley, int blade, Vector3 point, Vector3 normal) =>
-            RPC_SplitHit(volley, blade, point, normal);
-
-        [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
-        void RPC_SplitHit(int volley, int blade, Vector3 point, Vector3 normal)
-        {
-            if (!HasStateAuthority && SplitSkill) SplitSkill.ReceiveHit(volley, blade, point, normal);
-        }
+        internal void ReportSummonContact() => RPC_SummonContact();
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority)]
+        void RPC_SummonContact() { if (SplitSkill) SplitSkill.ContactFeedback(); }
     }
 }

@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-07",
+  "feature": "Shiba summon impact explosion and unlimited travel",
+  "range": {
+    "travel": [
+      "elapsed=2, position=(300.00, 80.00, 225.00), finish=-1",
+      "elapsed=4, position=(300.00, 80.00, 250.00), finish=-1",
+      "elapsed=6, position=(300.00, 80.00, 258.95), finish=8"
+    ],
+    "impact": true,
+    "contact": "(300.00, 80.64, 259.75)",
+    "flash": 1,
+    "sparks": 48,
+    "cloud": 14,
+    "hits": 0,
+    "canRecast": true,
+    "ground": "(300.00, 79.50, 230.00)",
+    "wall": "(300.00, 81.00, 260.00)"
+  },
+  "impact": {
+    "before": 92,
+    "after": 84,
+    "afterRepeat": 84,
+    "hits": 1,
+    "sparksAtHit": 48,
+    "sparksAfterRepeat": 48,
+    "flash": 1,
+    "cloud": 14,
+    "ring": true,
+    "contact": "(295.40, 15.35, 26.12)",
+    "target": "(295.40, 14.79, 26.50)",
+    "time": 4.4677825
+  },
+  "observer": {
+    "observerHpUnchanged": true,
+    "first": 48,
+    "repeated": 48,
+    "contact": "(300.00, 80.64, 259.75)",
+    "finished": true
+  },
+  "photonHost": {
+    "ready": true,
+    "host": true,
+    "tick": 0,
+    "shots": [
+      {
+        "index": 0,
+        "origin": "(297.20, 14.14, 16.65)",
+        "end": "(291.86, 14.45, 17.43)",
+        "contact": "(291.36, 15.09, 17.50)",
+        "impact": true,
+        "age": 6.375,
+        "drop": 0.029999733
+      },
+      {
+        "index": 1,
+        "origin": "(297.20, 14.28, 18.81)",
+        "end": "(291.86, 14.48, 18.02)",
+        "contact": "(291.36, 15.12, 17.95)",
+        "impact": true,
+        "age": 6.375,
+        "drop": 0.029999733
+      },
+      {
+        "index": 2,
+        "origin": "(297.00, 15.65, 17.73)",
+        "end": "(291.76, 14.50, 17.73)",
+        "contact": "(291.26, 15.14, 17.73)",
+        "impact": true,
+        "age": 6.9375,
+        "drop": 1.44999981
+      }
+    ],
+    "cooldown": 0,
+    "blocks": false,
+    "visuals": 0
+  },
+  "notes": [
+    "Range fixture relocated inside map boundary before successful check.",
+    "No distance/lifetime termination; terrain loss and collisions still end the summon.",
+    "Impact VFX adds no area damage; target received one 8-damage hit.",
+    "Network observer replay is idempotent and applies no local damage.",
+    "Live Photon host tested; independent second client was not launched.",
+    "Runtime-only QA ground and wall disappear on exiting play mode."
+  ]
+}

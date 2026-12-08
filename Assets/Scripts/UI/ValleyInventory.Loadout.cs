@@ -7,12 +7,16 @@ namespace DogLife
     public sealed partial class ValleyInventory
     {
         bool soloLoadoutInitialized;
+        [SerializeField, Tooltip("솔로 씬에 배치한 테스트 장비를 쓰며 로비 소지품을 불러오거나 덮어쓰지 않습니다.")]
+        bool useSceneLoadout;
         float nextLoadoutCache;
         public const int MaxLoadoutBytes = 65536;
 
         void InitializeSoloLoadout()
         {
             if (lobbyMode || ValleyNetworkRules.Active || gameObject.scene.path != ValleyFusionRoomService.MatchScene) return;
+            // 씬 테스트 장비가 저장된 캐릭터 가방에 섞이지 않게 세션 저장도 시작하지 않습니다.
+            if (useSceneLoadout) return;
             string saved = ValleyLoadoutSession.Begin();
             if (!string.IsNullOrEmpty(saved))
             {

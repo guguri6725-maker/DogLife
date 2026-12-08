@@ -1,0 +1,52 @@
+{
+  "skill": "Bamboo Shove",
+  "scope": "SpringValley.unity solo prototype; R input. Q bamboo cage retained. Lobby and multiplayer not changed.",
+  "authoring": "Native Unity Hierarchy and Inspector: reused optimized bamboo lower/upper mesh, three particle systems, wind ribbon, two audio sources, linked player skill and two kinematic practice-target receivers.",
+  "timings": {
+    "anticipation": 0.7,
+    "aimLockBeforeRelease": 0.15,
+    "strike": 0.2,
+    "recovery": 0.3,
+    "cooldown": 12
+  },
+  "combat": {
+    "damage": 3,
+    "width": 3,
+    "reach": 2.5,
+    "pushDistance": 2,
+    "pushSeconds": 0.28,
+    "movementDuringPreparation": 0.4,
+    "bossKnockback": false
+  },
+  "validation": {
+    "openGround": "windup hits=0 hp=100,100\nOpponent Player Dummy hp=97 distance=2.000 position=(297.01, 14.47, 21.80)\nOpponent Sword Attacker hp=97 distance=2.000 position=(298.31, 14.44, 21.89)\nhits=2 casting=False pose=False cooldownRejected=True",
+    "cageCollision": "windup hits=0 hp=100,100\nOpponent Sword Attacker hp=97 distance=1.114 position=(298.07, 14.37, 21.03)\nOpponent Player Dummy hp=97 distance=1.317 position=(296.83, 14.42, 21.14)\nhits=2 casting=False pose=False cooldownRejected=True",
+    "cagePenetratingColliders": 0,
+    "dashCancellation": {
+      "started": true,
+      "dashed": true,
+      "castingAfter": false,
+      "poseAfter": false,
+      "hits": 0,
+      "barVisible": false
+    },
+    "previewAndRecovery": "Anticipation and contact captured in Unity; held sword hidden during shove and visible again afterwards. All three particle systems return to zero live particles.",
+    "cooldownRejectsRepeatedCast": true,
+    "normalAttackBlockedDuringCast": true,
+    "campaignTitleSmoke": {
+      "consoleErrors": 0,
+      "shoveComponents": 0,
+      "campaignPrefabUnchanged": true
+    },
+    "unityErrorsDuringFinalCombat": 0,
+    "testTargetsRestored": true
+  },
+  "screenshots": [
+    "shove_anticipation_final.png",
+    "shove_release_final.png"
+  ],
+  "limitations": [
+    "Physical keyboard not automated; real R input handler is connected to the same tested TryCast path.",
+    "Boss immunity verified by component guard; no live boss fight or multiplayer session run."
+  ]
+}

@@ -100,6 +100,8 @@ namespace DogLife
             }
             ApplyCastAnticipationPose();
             ApplyBarkPose();
+            ApplyBambooShovePose();
+            ApplyAxeHookPose();
             bool eligible=footGrounding&&motor.Grounded&&!motor.IsDashing&&!motor.IsKnockedBack&&!dying
                 &&current!=Motion.Crouch&&current!=Motion.Stretch;
             var root=particleRenderer.transform;

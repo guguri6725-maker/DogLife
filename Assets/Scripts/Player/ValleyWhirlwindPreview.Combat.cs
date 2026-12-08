@@ -9,7 +9,8 @@ namespace DogLife
         [SerializeField, Min(.05f)] float hitRadius = .22f;
         [SerializeField, Min(0)] float damageScale = 1f;
         readonly Collider[] hitBuffer = new Collider[64];
-        readonly Dictionary<CombatHealth, float> nextHitAngle = new Dictionary<CombatHealth, float>();
+        readonly HashSet<CombatHealth> bladeContacts = new HashSet<CombatHealth>();
+        readonly HashSet<CombatHealth> sampleContacts = new HashSet<CombatHealth>();
         InventoryWeapon castWeapon;
         Vector3 previousDamageCentre;
         float castDamage;
@@ -21,7 +22,8 @@ namespace DogLife
             castDamage = castWeapon.damage * damageScale
                 * (castPreview.combat ? castPreview.combat.KarmaDamageMultiplier : 1);
             previousDamageCentre = OrbitCentre;
-            nextHitAngle.Clear();
+            bladeContacts.Clear();
+            sampleContacts.Clear();
         }
 
         void UpdateDamage(float previousElapsed)
@@ -50,12 +52,13 @@ namespace DogLife
                 Vector3 outward = Radial(120 + angle);
                 Vector3 grip = origin + outward * gripRadius;
                 Vector3 tip = grip + OutwardRotation(outward) * Scaled(tipLocal - gripLocal);
-                DamageBlade(origin, grip, tip, radius, angle);
+                DamageBlade(origin, grip, tip, radius);
             }
         }
 
-        void DamageBlade(Vector3 origin, Vector3 grip, Vector3 tip, float radius, float angle)
+        void DamageBlade(Vector3 origin, Vector3 grip, Vector3 tip, float radius)
         {
+            sampleContacts.Clear();
             int count = Physics.OverlapCapsuleNonAlloc(grip, tip, radius, hitBuffer, ~0, QueryTriggerInteraction.Collide);
             var hits = count == hitBuffer.Length
                 ? Physics.OverlapCapsule(grip, tip, radius, ~0, QueryTriggerInteraction.Collide) : hitBuffer;
@@ -66,8 +69,6 @@ namespace DogLife
                 if (!MonsterHurtbox.Accepts(collider)) continue;
                 var target = collider.GetComponentInParent<CombatHealth>();
                 if (!ValleyNetworkRules.CanHit(target, this) || target == castPreview.health || target.Dead) continue;
-                if (nextHitAngle.TryGetValue(target, out float next) && angle < next) continue;
-
                 Vector3 segment = tip - grip;
                 float t = Mathf.Clamp01(Vector3.Dot(collider.bounds.center - grip, segment) / Mathf.Max(.0001f, segment.sqrMagnitude));
                 Vector3 onBlade = grip + segment * t;
@@ -79,12 +80,13 @@ namespace DogLife
                     && Physics.Raycast(origin, direction.normalized, out var wall, direction.magnitude, 1 << 8, QueryTriggerInteraction.Ignore)
                     && wall.collider.GetComponentInParent<CombatHealth>() != target) continue;
 
-                // 전체 적 무적시간이 아닌 이 시전의 회전각으로만 중복 타격을 막습니다.
-                // 0/360도 경계에 걸친 적이나 여러 콜라이더를 가진 적도 한 번만 맞습니다.
-                nextHitAngle[target] = angle + 360f;
+                // 같은 적의 여러 콜라이더와 연속 접촉은 한 번만 처리하고, 떨어졌다 다시 닿으면 재타격합니다.
+                // 벽에 막힌 콜라이더가 같은 적의 노출된 다른 콜라이더까지 막지 않게 합니다.
+                if (!sampleContacts.Add(target) || bladeContacts.Contains(target)) continue;
+
                 // 실제 명중은 기본 검과 같은 카메라 반동을 사용하며, 연타 간격은 PlayerCamera가 제한합니다.
                 if (!CombatFeedback.DealDamage(target, castDamage, contact, direction, .7f, transform,
-                    HitTint, hitSlow: false, cameraFeedback: true)) continue;
+                    HitTint, hitSlow: false, cameraFeedback: true, weapon: castWeapon)) continue;
                 GameAudio.WeaponHit(castWeapon, contact);
                 if (ValleyNetworkRules.Active && actor && actor.HasStateAuthority) actor.ReportWhirlwindHit(contact);
                 if (target.Dead)
@@ -93,12 +95,16 @@ namespace DogLife
                     if (karma) karma.RecordDefeat(target, castWeapon);
                 }
             }
+            // 매 세부 궤적에서 접촉 종료를 반영해 한 프레임 안에 빠르게 재접촉해도 놓치지 않습니다.
+            bladeContacts.Clear();
+            bladeContacts.UnionWith(sampleContacts);
         }
 
         void EndDamage()
         {
             castWeapon = null;
-            nextHitAngle.Clear();
+            bladeContacts.Clear();
+            sampleContacts.Clear();
         }
 
         internal void ReplayHitSound(Vector3 point)

@@ -45,9 +45,11 @@ namespace DogLife
         PlayerWaterMovement waterMovement;
         BasicWeaponCombat attackCombo;
         ShibaParticleAnimation barkPose;
+        [SerializeField] ValleyAxeHook axeHook;
         // SpringValley 짖기 동작이 실제 재생되는 동안만 잠급니다. 종료·취소·비활성화 시 즉시 해제됩니다.
-        internal bool BarkMovementLocked => useValleyControls && barkPose && barkPose.isActiveAndEnabled
-            && barkPose.IsBarking && Grounded && !IsKnockedBack;
+        internal bool BarkMovementLocked => useValleyControls && Grounded && !IsKnockedBack
+            && ((barkPose && barkPose.isActiveAndEnabled && barkPose.IsBarking)
+                || (axeHook && axeHook.IsCasting));
         // 적의 공격 감지 상태와 플레이어의 자세 잠금 조건을 분리합니다.
         public bool AttackLocked => attackCombo && attackCombo.IsAttacking && !attackCombo.IsCharging;
         bool AttackPostureLocked => attackCombo && attackCombo.LocksPosture;

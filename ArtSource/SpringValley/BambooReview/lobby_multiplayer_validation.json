@@ -1,0 +1,141 @@
+{
+  "tested": "2026-12-07T03:14:05.199Z",
+  "lobby": {
+    "character": "panda",
+    "q": "BambooCage",
+    "e": "BambooShove",
+    "persistedAfterReopen": true,
+    "shibaCardsPreserved": true
+  },
+  "host": {
+    "tickDelta": 0.015625,
+    "lifetime": [
+      {
+        "age": 0.8067932,
+        "cages": [
+          {
+            "BornTick": 2612,
+            "BrokenTick": 0,
+            "HitPoints": 30,
+            "IsBreaking": false,
+            "blockers": 16,
+            "fx": 76
+          }
+        ]
+      },
+      {
+        "age": 4.812439,
+        "cages": [
+          {
+            "BornTick": 2612,
+            "BrokenTick": 2932,
+            "HitPoints": 0,
+            "IsBreaking": true,
+            "blockers": 0,
+            "fx": 30
+          }
+        ]
+      },
+      {
+        "age": 5.150055,
+        "cages": [
+          {
+            "BornTick": 2612,
+            "BrokenTick": 2932,
+            "HitPoints": 0,
+            "IsBreaking": true,
+            "blockers": 0,
+            "fx": 10
+          }
+        ]
+      },
+      {
+        "age": 7.656685,
+        "cages": []
+      }
+    ],
+    "automaticBreakServerSeconds": 5,
+    "shove": [
+      {
+        "age": 0.333335876,
+        "IsCasting": true,
+        "cooldown": 11,
+        "charge": 0,
+        "gust": 2,
+        "wake": 32,
+        "mesh": true,
+        "pose": true
+      },
+      {
+        "age": 0.7759857,
+        "IsCasting": false,
+        "cooldown": 10.40625,
+        "charge": 0,
+        "gust": 0,
+        "wake": 0,
+        "mesh": false,
+        "pose": false
+      },
+      {
+        "age": 1.36030579,
+        "IsCasting": false,
+        "cooldown": 9.828125,
+        "charge": 0,
+        "gust": 0,
+        "wake": 0,
+        "mesh": false,
+        "pose": false
+      }
+    ],
+    "earlyDestruction": {
+      "age": 0.742614746,
+      "health": 0,
+      "BrokenTick": 7598,
+      "breaking": true,
+      "blockers": 0
+    },
+    "ownerKnockback": {
+      "distance": 1.91122246,
+      "knocked": false
+    }
+  },
+  "solo": {
+    "swappedSlots": {
+      "q": "BambooShove",
+      "e": "BambooCage"
+    },
+    "lifetime": [
+      {
+        "age": 0.8025036,
+        "exists": true,
+        "breaking": false,
+        "blockers": 16
+      },
+      {
+        "age": 4.85560036,
+        "exists": true,
+        "breaking": false,
+        "blockers": 16
+      },
+      {
+        "age": 5.1141243,
+        "exists": true,
+        "breaking": true,
+        "blockers": 0
+      },
+      {
+        "age": 7.60979462,
+        "exists": false,
+        "breaking": false,
+        "blockers": 0
+      }
+    ],
+    "shoveFinished": true
+  },
+  "limitations": [
+    "Photon Host was tested in Unity Editor. A separate second-client runtime was not available; remote client presentation and cross-machine damage/knockback require a two-client playtest."
+  ],
+  "originalUserProfileRestored": true,
+  "finalExpiry": {"age":5.155671,"health":0,"dead":true,"IsBreaking":true,"deaths":1,"hits":0,"blockers":0},
+  "campaignTitleSmoke": { "consoleErrors": 0 }
+}

@@ -5,6 +5,10 @@ Shader "DogLife/Spring Valley/Golden Shiba"
         _CoatTint ("Coat tint", Vector) = (.67,.40,.19,1)
         [Toggle] _UseMeshCoat ("Use character UV coat", Float) = 0
         _CoatMap ("Character coat", 2D) = "white" {}
+        [Toggle] _ShibaEyes ("Shiba eyes", Float) = 0
+        _EyeLeft ("Left eye centre", Vector) = (-.123,1.252,.621,0)
+        _EyeRight ("Right eye centre", Vector) = (.089,1.252,.663,0)
+        _EyeSize ("Eye width height depth", Vector) = (.038,.028,.035,0)
         _Ember ("Shadow amber", Color) = (.43,.235,.16,1)
         _Amber ("Honey", Color) = (1,.655,.41,1)
         _Light ("Gold glints", Color) = (1,.875,.665,1)
@@ -32,6 +36,8 @@ Shader "DogLife/Spring Valley/Golden Shiba"
         Tags { "Queue"="Transparent+4" "RenderType"="Transparent" "DisableBatching"="True" }
         Pass
         {
+            // 몸 표면과 같은 주광을 명시적으로 받아 카메라의 렌더 순서에 따라 털만 밝아지지 않게 합니다.
+            Tags { "LightMode"="ForwardBase" "PassFlags"="OnlyDirectional" }
             Cull Off ZWrite Off ZTest LEqual
             Blend SrcAlpha OneMinusSrcAlpha
             CGPROGRAM
@@ -48,7 +54,7 @@ Shader "DogLife/Spring Valley/Golden Shiba"
             sampler2D _BoneMotion;
             float4 _BoneMotion_TexelSize,_AnimFrames,_AnimPrevious;
             struct appdata { float4 vertex:POSITION; float3 normal:NORMAL; float4 uv:TEXCOORD0; float4 bones:TEXCOORD1; float4 weights:TEXCOORD2; float2 coatUV:TEXCOORD3; };
-            struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 tint:TEXCOORD1; float eyeParticle:TEXCOORD3; UNITY_FOG_COORDS(2) };
+            struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 tint:TEXCOORD1; UNITY_FOG_COORDS(2) };
             float2 turn(float2 p,float angle)
             {
                 float s,c;sincos(angle,s,c);return float2(c*p.x-s*p.y,s*p.x+c*p.y);
@@ -133,8 +139,8 @@ Shader "DogLife/Spring Valley/Golden Shiba"
                 float localRelease=shibaSpiritRelease(v.vertex.xyz,_Motion.z);
                 float3 coat=shibaCoat(p,n);
                 if (_UseMeshCoat > .5) coat=spiritTextureCoat(tex2Dlod(_CoatMap,float4(v.coatUV,0,0)).rgb,p);
-                float eyeParticle=step(.15,shibaEye(p));
-                o.eyeParticle=eyeParticle;
+                float eyeMask=shibaEyeFurMask(p);
+                // 눈 위 털만 걷어 표면의 눈을 드러냅니다. 대시 중에는 입자로 함께 흩어집니다.
                 // 몸통은 뒤쪽, 다리는 아래쪽으로 빗은 결을 뼈대와 함께 움직입니다.
                 float3 comb=lerp(float3(0,-1,-.15),float3(0,-.2,-1),smoothstep(.35,.75,p.y));
                 comb=lerp(comb,float3(p.x*.5,.4,-.65),tail);
@@ -143,7 +149,7 @@ Shader "DogLife/Spring Valley/Golden Shiba"
                 float lip=shibaBarkLip(p)*saturate(_BarkJaw);
                 shibaBarkJaw(p,n,groom);
                 animate(p,n,groom,v.bones,v.weights);
-                // 초기의 짧고 표면에 밀착된 털로 되돌립니다. 눈 입자는 아래에서 별도 처리합니다.
+                // 털은 짧게 표면에 밀착시켜 눈과 얼굴 윤곽을 가리지 않게 합니다.
                 float strandLength=_FurLength*lerp(.7,1.2,frac(seed*47.3));
                 strandLength*=1-lip*.95;
                 float3 root=pose(p+n*.002,seed,localRelease);
@@ -173,12 +179,6 @@ Shader "DogLife/Spring Valley/Golden Shiba"
                 // 경량 캐릭터는 흩어진 입자만 조금 넓혀 적은 수로도 대시 궤적이 보이게 합니다.
                 width=max(width,_DashParticleWidth*localRelease*lerp(.8,.25,along));
                 eye.xy+=float2(-axis.y,axis.x)*v.uv.x*width;
-                // 눈 부분은 짧은 털 대신 작은 원형 입자로 모양을 만듭니다.
-                if(eyeParticle>.5)
-                {
-                    eye=UnityObjectToViewPos(pose(p+n*.012,seed,localRelease));
-                    eye.xy+=v.uv.xy*max(.0105*lerp(.9,1.1,frac(seed*73)),pixel*.65);
-                }
                 o.pos=mul(UNITY_MATRIX_P,float4(eye,1));o.uv=v.uv.xy;
                 float3 toEye=normalize(mul(unity_WorldToObject,float4(_WorldSpaceCameraPos,1)).xyz-p);
                 float facing=dot(n,toEye);
@@ -188,7 +188,6 @@ Shader "DogLife/Spring Valley/Golden Shiba"
                 // 털마다 약한 명암 차이만 주어 검은 줄무늬처럼 보이지 않게 합니다.
                 float strand=frac(seed*137.31);
                 colour*=lerp(1,lerp(.72,1.16,strand),_FurContrast);
-                colour=lerp(colour,float3(.014,.010,.008)*lerp(.8,1.5,strand),eyeParticle);
                 // 대시 입자는 캐릭터의 선택 색을 따르며, 같은 색상 안에서 빛의 밝기만 높입니다.
                 float3 spirit=max(_CoatTint.rgb,0);
                 float brightest=max(spirit.r,max(spirit.g,spirit.b));
@@ -200,14 +199,13 @@ Shader "DogLife/Spring Valley/Golden Shiba"
                 // 옆·뒤에서도 같은 밀도를 유지하며 각도에 따른 투명도 변화는 작게 둡니다.
                 float opacity=_Density*(.62+.12*front+.10*upper);
                 opacity=lerp(opacity,max(opacity,.85),localRelease*step(.0001,_DashParticleWidth));
-                o.tint=float4(colour,lerp(opacity,1,eyeParticle)*(1-_Motion.w));
+                o.tint=float4(colour,opacity*(1-eyeMask*(1-localRelease))*(1-_Motion.w));
                 UNITY_TRANSFER_FOG(o,o.pos);return o;
             }
             half4 frag(v2f i):SV_Target
             {
                 float along=i.uv.y*.5+.5;
                 float mask=(1-smoothstep(.35,1,abs(i.uv.x)))*smoothstep(0,.12,along)*(1-smoothstep(.75,1,along));
-                mask=lerp(mask,1-smoothstep(.45,1,dot(i.uv,i.uv)),i.eyeParticle);
                 // 밑동은 어둡고 끝은 밝게 하여 털의 길이 방향을 드러냅니다.
                 float shading=lerp(1,lerp(.8,1.12,along),_FurContrast);
                 half4 c=half4(shibaHitFlash(i.tint.rgb*shading),saturate(i.tint.a)*mask);

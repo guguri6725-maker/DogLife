@@ -104,6 +104,7 @@ namespace DogLife
         {
             if (combat.SpiritBow) combat.Cancel();
             combat.HideEquippedSpiritBow();
+            combat.HideEquippedSpiritAxe();
             if (potionUse) potionUse.Deselect();
             StowSword();
             motor.Dashed -= OnDash;
@@ -179,7 +180,7 @@ namespace DogLife
 
         void OnStrike(Vector3 direction, float meleeReach)
         {
-            if (combat.GuidedSword || combat.SpiritBow) return;
+            if (combat.GuidedSword || combat.GuidedAxe || combat.SpiritBow) return;
             if (!motor.IsDashing && !float.IsNegativeInfinity(dashStarted)) EndDashVisual();
             strikeDirection = direction.normalized;
             strikeTime = Time.time;
@@ -230,6 +231,7 @@ namespace DogLife
             // 공격에 쓰던 프리팹 한 개를 대기 중에도 재사용하며 교체·해제·사망 때 숨깁니다.
             var equipped = inventory.EquippedWeapon;
             bool showSword = equipped && equipped.weaponCategory == InventoryWeapon.WeaponCategory.Sword
+                && !(shibaAnimation && shibaAnimation.IsBambooShoving)
                 && !(whirlwindPreview && whirlwindPreview.IsPlaying)
                 && !(splitBlades && splitBlades.OwnsSwordVisual)
                 && !(potionUse && potionUse.IsHolding)
@@ -238,6 +240,7 @@ namespace DogLife
             if (showSword && EnsureSword()) flyingSword.ShowEquipped(this);
             else StowSword();
             combat.UpdateEquippedSpiritBow(this);
+            combat.UpdateEquippedSpiritAxe(this);
         }
 
         internal void StowSword()
@@ -383,7 +386,7 @@ namespace DogLife
                 strikeTime = Mathf.Min(Time.time, strikeTime + Time.deltaTime);
             float age = Time.time - strikeTime;
             float recovery = Mathf.Clamp01((age - StrikeHold) / StrikeReturn);
-            float preparation = interrupted || combat.GuidedSword || combat.SpiritBow || age < .025f ? 0 : combat.StrikePreparation;
+            float preparation = interrupted || combat.GuidedSword || combat.GuidedAxe || combat.SpiritBow || age < .025f ? 0 : combat.StrikePreparation;
             if (preparation > 0)
                 windup = Mathf.Max(windup, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.18f, .91f, preparation)));
             else

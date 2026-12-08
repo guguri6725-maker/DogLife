@@ -29,7 +29,7 @@ namespace DogLife
 
         bool CanInspect(ValleyNetworkActor target)
         {
-            return Ready && !ReturningToLobby && !Health.Dead && target && target != this && target.Ready && !target.ReturningToLobby && target.Health.Dead
+            return Ready && !AxeHookBlocksAction && !ReturningToLobby && !Health.Dead && target && target != this && target.Ready && !target.ReturningToLobby && target.Health.Dead
                 && pickup.CanReachCorpse(target.corpse, false);
         }
 

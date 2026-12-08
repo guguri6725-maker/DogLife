@@ -15,6 +15,10 @@ namespace DogLife
             public Text levelLabel;
             public ValleyLobbyButtonFeedback feedback;
             public ValleyActiveSkill skill;
+            public ValleyActiveSkill pandaSkill;
+            public Text nameLabel;
+            public GameObject shibaArtwork;
+            public Image pandaArtwork;
             [Min(2)] public int previewLevel = 2;
         }
 
@@ -35,6 +39,10 @@ namespace DogLife
         public GameObject splitBladeTitle, whirlwindTitle, barkTitle, furyTitle;
         public Image qSlotIcon, eSlotIcon, currentPreviewIcon, inheritedPreviewIcon;
         public Sprite whirlwindIcon, barkIcon;
+        public Sprite swordEnhancementIcon;
+        public Sprite axeEnhancementIcon;
+        public Sprite bambooCageIcon, bambooShoveIcon, axeHookIcon;
+        public Sprite summonHeadbuttIcon, furyIcon;
         ValleyCharacterProfile profile;
         ValleyActiveSkills equipped;
         int selectedSlot;
@@ -143,7 +151,9 @@ namespace DogLife
         }
 
         ValleyActiveSkill SelectedSkill => !inherited && cards != null && selected >= 0 && selected < cards.Length
-            && cards[selected] != null ? cards[selected].skill : ValleyActiveSkill.None;
+            && cards[selected] != null ? CardSkill(cards[selected]) : ValleyActiveSkill.None;
+        ValleyActiveSkill CardSkill(SkillCard card) => profile != null && profile.characterId == "panda"
+            ? card.pandaSkill : card.skill;
 
         public void EquipSelected()
         {
@@ -178,10 +188,16 @@ namespace DogLife
         {
             if (!icon) return false;
             var sprite = skill == ValleyActiveSkill.Whirlwind ? whirlwindIcon
-                : skill == ValleyActiveSkill.DefiantBark || skill == ValleyActiveSkill.Fury ? barkIcon : null;
+                : skill == ValleyActiveSkill.SplitBlades ? summonHeadbuttIcon
+                : skill == ValleyActiveSkill.DefiantBark ? (profile != null && profile.characterId == "panda" ? axeEnhancementIcon : swordEnhancementIcon)
+                : skill == ValleyActiveSkill.BambooCage ? bambooCageIcon
+                : skill == ValleyActiveSkill.BambooShove ? bambooShoveIcon
+                : skill == ValleyActiveSkill.AxeHook ? axeHookIcon
+                : skill == ValleyActiveSkill.Fury ? furyIcon : null;
             bool visible = sprite;
             icon.sprite = sprite;
-            icon.color = skill == ValleyActiveSkill.Fury ? new Color(1, .30f, .16f) : Color.white;
+            // 새 분풀이 그림에 붉은 효과가 포함되어 있어 원본 색으로 표시합니다.
+            icon.color = Color.white;
             icon.enabled = visible;
             return visible;
         }
@@ -200,6 +216,18 @@ namespace DogLife
             {
                 var card = cards[i];
                 if (card == null) continue;
+                // 같은 로비 카드의 버튼을 유지하면서 캐릭터별 고유 스킬로 전환합니다.
+                var skill = CardSkill(card);
+                // 판다 카드도 장착 칸과 같은 그림을 쓰고 이름은 그림 위에 겹치지 않습니다.
+                bool panda = profile != null && profile.characterId == "panda";
+                bool illustrated = panda && PaintIcon(card.pandaArtwork, skill);
+                if (card.pandaArtwork) card.pandaArtwork.gameObject.SetActive(illustrated);
+                if (card.nameLabel)
+                {
+                    card.nameLabel.gameObject.SetActive(panda && !illustrated && skill != ValleyActiveSkill.None);
+                    card.nameLabel.text = skill == ValleyActiveSkill.DefiantBark ? "도끼 강화" : ValleyActiveSkills.Label(skill);
+                }
+                if (card.shibaArtwork) card.shibaArtwork.SetActive(profile != null && profile.characterId != "panda");
                 // 빈 스킬 그림과 예시 레벨은 미리보기용이며 실제 습득 목록에 저장하지 않습니다.
                 int level = Mathf.Max(2, card.previewLevel);
                 // 고유 목록과 전승 목록은 별개이며, 현재 캐릭터의 레벨만 낮춰 재사용하지 않습니다.

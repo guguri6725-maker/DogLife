@@ -101,7 +101,8 @@ namespace DogLife
                 var entry = entries[i]; var rect = (RectTransform)card.transform;
                 rect.anchoredPosition = new Vector2(entry.position.x * cellSize.x, -entry.position.y * cellSize.y);
                 rect.sizeDelta = Vector2.Scale(entry.size, cellSize);
-                ValleyInventory.PaintItemIcon(card.icon, entry.weapon, entry.potions > 0, itemAtlas, rect.sizeDelta - Vector2.one * 12);
+                ValleyInventory.PaintItemIcon(card.icon, entry.weapon, entry.potions > 0, itemAtlas, rect.sizeDelta - Vector2.one * 12,
+                    localInventory ? localInventory.axeIcon : null);
                 if (card.badge) card.badge.text = entry.potions > 0 ? entry.potions.ToString() : "";
             }
             for (int i = 0; equipmentSlots != null && i < equipmentSlots.Length; i++)
@@ -109,7 +110,8 @@ namespace DogLife
                 var card = equipmentSlots[i]; if (!card) continue;
                 var entry = i < corpse.Equipment.Count ? corpse.Equipment[i] : null;
                 ValleyInventory.PaintItemIcon(card.icon, entry?.weapon, entry != null && entry.potions > 0,
-                    itemAtlas, ((RectTransform)card.transform).sizeDelta - Vector2.one * 12);
+                    itemAtlas, ((RectTransform)card.transform).sizeDelta - Vector2.one * 12,
+                    localInventory ? localInventory.axeIcon : null);
                 if (card.badge) card.badge.text = entry != null && entry.potions > 0 ? entry.potions.ToString() : "";
             }
             if (heading) heading.text = "상대 소지품";

@@ -2,7 +2,7 @@ using UnityEngine;
 namespace DogLife
 {
     [RequireComponent(typeof(PlayerInventory),typeof(PlayerWeapons),typeof(PlayerMotor))]
-    public sealed class BasicWeaponCombat : MonoBehaviour
+    public sealed partial class BasicWeaponCombat : MonoBehaviour
     {
         public BasicWeaponMoveset[] movesets;
         public Animator animator;
@@ -38,7 +38,7 @@ namespace DogLife
         const float SwordLinkGrace = .58f;
         bool DoubleCut => move.secondaryStrikeTimes[step] > 0f;
         internal bool GuidedSword => move && move == spiritSwordMoveset;
-        bool FinishingStep => GuidedSword ? step == move.attacks.Length - 1 : step == 2;
+        bool FinishingStep => GuidedAxe ? step == ValleyFloatingAxe.ComboCount - 1 : GuidedSword ? step == move.attacks.Length - 1 : step == 2;
         // 명중 연출만 마지막 검 콤보를 구분하며 피해량과 공격 타이밍은 바꾸지 않습니다.
         internal bool SpiritSwordFinisher => GuidedSword && FinishingStep;
         int PresentationStep => !GuidedSword ? step : FinishingStep ? 2 : step % 2;
@@ -77,7 +77,7 @@ namespace DogLife
         bool whirlwindLooping,whirlwindRecovering;
         [SerializeField,Min(.2f)] float whirlwindDuration=2f;
         [SerializeField] float whirlwindInterval=.24f,whirlwindTickPower=.45f;
-        public bool RelicChannel=>step==2&&item&&relics&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Axe&&relics.Has(RelicEffect.AxeWhirlwind,item.weaponCategory)||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear&&relics.Has(RelicEffect.SpearStorm,item.weaponCategory));
+        public bool RelicChannel=>!GuidedAxe&&step==2&&item&&relics&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Axe&&relics.Has(RelicEffect.AxeWhirlwind,item.weaponCategory)||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear&&relics.Has(RelicEffect.SpearStorm,item.weaponCategory));
         bool Whirlwind=>RelicChannel&&item.weaponCategory==InventoryWeapon.WeaponCategory.Axe;
 
         int damageNumberGroup;
@@ -113,22 +113,22 @@ namespace DogLife
         public int ComboStep=>step+1;
         // 연속 찌르기는 첫 판정만 슬로를 허용해 이후 연타의 속도를 유지합니다.
         public bool AllowsMeleeHitSlow=>!item||item.weaponCategory!=InventoryWeapon.WeaponCategory.Spear||step!=2||thrustCount==1;
-        public bool LightMeleeHitSlow=>step>=0&&(GuidedSword ? !FinishingStep : step<2);
+        public bool LightMeleeHitSlow=>step>=0&&(GuidedAxe || GuidedSword ? !FinishingStep : step<2);
         // 조작 연습에서 실제 콤보 입력 가능 구간을 안내합니다.
-        public bool ComboInputWindow=>GuidedSword || IsAttacking&&!SingleAttack&&move&&step>=0&&step<move.attacks.Length-1&&Time.time>=ComboLinkTime-ComboBuffer;
+        public bool ComboInputWindow=>GuidedAxe || GuidedSword || IsAttacking&&!SingleAttack&&move&&step>=0&&step<move.attacks.Length-1&&Time.time>=ComboLinkTime-ComboBuffer;
         // 3타 완주 보상. 창은 12회 전체에 나눠 적용해 연타 횟수를 유지합니다.
-        public float MeleeFinishBonus=>FinishingStep&&item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?1.25f:item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?1.35f:1.3f):1;
+        public float MeleeFinishBonus=>GuidedAxe?1:FinishingStep&&item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?1.25f:item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?1.35f:1.3f):1;
         public bool MeleeFinisher=>FinishingStep&&item&&(item.weaponCategory!=InventoryWeapon.WeaponCategory.Spear||thrustCount>=spearFinisherThreshold);
-        public float MeleePoise=>item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Spear&&step==2?(thrustCount>=spearFinisherThreshold?12:2):item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?(step==2?35:16):item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?(step==2?20:5):(FinishingStep?25:10)):0;
+        public float MeleePoise=>item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Spear&&step==2?(thrustCount>=spearFinisherThreshold?12:2):item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?(FinishingStep?35:16):item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?(step==2?20:5):(FinishingStep?25:10)):0;
         public bool IsAttacking=>charging||(step>=0&&Time.time<endsAt);
-        bool UsesUpperBody=>item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&(GuidedSword ? !FinishingStep : step<2)));
+        bool UsesUpperBody=>GuidedAxe||item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&(GuidedSword ? !FinishingStep : step<2)));
         bool SingleAttack=>item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang);
         public bool LocksMovement=>IsAttacking&&!UsesUpperBody&&!RelicChannel;
         // 단검·활·부메랑 전체와 검·창 1·2타는 공격 중에도 점프와 앉기를 허용합니다.
-        public bool LocksPosture=>IsAttacking&&!RelicChannel&&!(item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&step>=0&&(GuidedSword ? !FinishingStep : step<2))));
+        public bool LocksPosture=>IsAttacking&&!GuidedAxe&&!RelicChannel&&!(item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&step>=0&&(GuidedSword ? !FinishingStep : step<2))));
         // 기본형과 합성형은 같은 무기별 콤보와 애니메이션을 공유합니다.
         public bool Ready=>isActiveAndEnabled&&animator&&inventory&&inventory.EquippedWeapon&&!(potionUse&&potionUse.IsHolding);
-        internal bool CanPressAttack => Ready && !(weapons && weapons.BarkCasting) && (Time.time >= nextBowDrawAt
+        internal bool CanPressAttack => Ready && !(weapons && weapons.SkillCasting) && (Time.time >= nextBowDrawAt
             || inventory.EquippedWeapon.weaponCategory != InventoryWeapon.WeaponCategory.Bow);
         void Awake(){inventory=GetComponent<PlayerInventory>();motor=GetComponent<PlayerMotor>();weapons=GetComponent<PlayerWeapons>();potionUse=GetComponent<ValleyPotionUse>();health=GetComponent<CombatHealth>();karma=GetComponent<PlayerKarma>();relics=RelicLoadout.Get(gameObject);relicEffects=GetComponent<RelicCombatEffects>()??gameObject.AddComponent<RelicCombatEffects>();}
         // 시체 조사와 소지품 확인 중에는 직접 호출된 공격 입력도 막습니다.
@@ -143,6 +143,7 @@ namespace DogLife
             if(SingleAttack&&IsAttacking)return;
             if(step<0){StartCombo();return;}
             if(SingleAttack){Cancel();StartCombo();return;}
+            if (GuidedAxe) { QueueAxe(); return; }
             if (GuidedSword)
             {
                 if (Time.time < endsAt || (DoubleCut && !secondStruck)) queued = true;
@@ -176,6 +177,8 @@ namespace DogLife
                 if (spiritSwordMoveset) move = spiritSwordMoveset;
             }
             spiritBow = item.weaponCategory == InventoryWeapon.WeaponCategory.Bow
+                && TryGetComponent(out swordSpirit) && swordSpirit.isActiveAndEnabled;
+            spiritAxe = floatingAxePrefab && item.weaponCategory == InventoryWeapon.WeaponCategory.Axe
                 && TryGetComponent(out swordSpirit) && swordSpirit.isActiveAndEnabled;
             Begin(0);
             if(item&&item.weaponCategory==InventoryWeapon.WeaponCategory.Bow){charging=true;chargeStarted=Time.time;shotCharge=0;chargeSound=GameAudio.Play("BowCharge",transform.position,.55f,GameAudio.WeaponPitch(item),follow:transform);}
@@ -218,6 +221,7 @@ namespace DogLife
             direction=weapons.AimDirection;
             if(motor)motor.FaceForAttack(direction);
             step=index;queued=false;queuedUntil=0;struck=false;secondStruck=false;thrustCount=0;started=Time.time;endsAt=started+move.attacks[index].length/AttackSpeed;
+            if (GuidedAxe) { BeginAxe(); return; }
             if (GuidedSword)
             {
                 float reach = (item.rangeDefined ? item.meleeRange : move.reach) * BoneWeaponVfx.SizeFor(item);
@@ -266,6 +270,7 @@ namespace DogLife
             if(upperLayer>=0&&!upperBodyAttack)animator.SetLayerWeight(upperLayer,Mathf.MoveTowards(animator.GetLayerWeight(upperLayer),0,Time.deltaTime/.14f));
             if(step<0)return;
             if(Interrupted||inventory.EquippedWeapon!=item){Cancel();return;}
+            if (GuidedAxe) { UpdateAxe(); return; }
             if (GuidedSword)
             {
                 if (!struck && Time.time >= started + SwordWindupSeconds)
@@ -444,6 +449,8 @@ namespace DogLife
         void EndAttack(bool completed)
         {
             if(motor)motor.CancelMeleeApproach();
+            if (GuidedAxe && floatingAxe) floatingAxe.Release();
+            spiritAxe = false;
             if (GuidedSword && swordSpirit)
             {
                 if (completed) swordSpirit.ReleaseSword();
@@ -514,7 +521,7 @@ namespace DogLife
         bool CanShowEquippedSpiritBow => isActiveAndEnabled && swordSpirit && swordSpirit.isActiveAndEnabled
             && !(potionUse && potionUse.IsHolding)
             && inventory && inventory.EquippedWeapon && inventory.EquippedWeapon.weaponCategory == InventoryWeapon.WeaponCategory.Bow
-            && weapons && weapons.isActiveAndEnabled && motor && motor.isActiveAndEnabled
+            && weapons && weapons.isActiveAndEnabled && !weapons.BambooShoving && motor && motor.isActiveAndEnabled
             && !motor.IsDashing && !motor.IsKnockedBack && !(health && health.Dead);
 
         internal void UpdateEquippedSpiritBow(PlayerSpiritVisual spirit)
@@ -541,6 +548,6 @@ namespace DogLife
         {
             if (floatingBow && floatingBow.gameObject.activeSelf) floatingBow.gameObject.SetActive(false);
         }
-        void OnDisable(){Cancel();if(activeBoomerang)Destroy(activeBoomerang.gameObject);}
+        void OnDisable(){Cancel();HideEquippedSpiritAxe();if(activeBoomerang)Destroy(activeBoomerang.gameObject);}
     }
 }

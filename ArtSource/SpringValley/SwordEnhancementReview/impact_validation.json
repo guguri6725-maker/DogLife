@@ -1,0 +1,84 @@
+{
+  "directImpact": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "hit": true,
+        "damage": 12,
+        "nearbyDamage": 0,
+        "newExplosion": true,
+        "counts": [
+          {
+            "name": "Impact Flash",
+            "count": 1
+          },
+          {
+            "name": "Impact Sparks",
+            "count": 22
+          },
+          {
+            "name": "Impact Cloud",
+            "count": 5
+          },
+          {
+            "name": "Impact Fire Plumes",
+            "count": 8
+          },
+          {
+            "name": "Impact Embers",
+            "count": 12
+          }
+        ],
+        "ordinaryEffectDelta": 0,
+        "point": "(300.42, 16.24, 22.64)",
+        "size": 0.62
+      },
+      "compiler": "codedom"
+    }
+  },
+  "meleeAndWhirlwind": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "baseDamage": 10,
+        "meleeDamage": 12,
+        "meleeExplosionDelta": 1,
+        "whirlwindDamage": 12,
+        "whirlwindExplosionDelta": 1
+      },
+      "compiler": "codedom"
+    }
+  },
+  "campaign": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "scene": "Assets/Scenes/PracticeTutorial.unity",
+        "hit": true,
+        "damage": 10,
+        "ordinaryEffectDelta": 1,
+        "enhancedEffectCount": 0
+      },
+      "compiler": "codedom"
+    }
+  },
+  "hostRpc": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "host": true,
+        "actorRpcExplosionDelta": 1,
+        "bossRpcExplosionDelta": 1,
+        "ordinaryEffectDelta": 0,
+        "duration": 8
+      },
+      "compiler": "codedom"
+    }
+  },
+  "networkNote": "Host RPC playback verified; no second client connected.",
+  "effectOnly": true
+}

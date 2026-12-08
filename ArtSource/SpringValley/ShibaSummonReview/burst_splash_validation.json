@@ -1,0 +1,124 @@
+{
+  "checked": "2026-12-07",
+  "effect": "Expanding fire plumes with core flash, smoke and embers; generic sword impact suppressed only for summon headbutt and blast.",
+  "solo": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "scene": "Assets/Scenes/SpringValley/SpringValley.unity",
+        "playing": true,
+        "paused": true,
+        "hp": 86,
+        "flash": 1,
+        "fire": 12,
+        "embers": 30,
+        "smoke": 10,
+        "ring": false,
+        "genericHits": 0
+      },
+      "compiler": "codedom"
+    }
+  },
+  "fade": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "particlesAfterFade": 0,
+        "hp": 86
+      },
+      "compiler": "codedom"
+    }
+  },
+  "damage": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "targets": [
+          "Direct",
+          "Nearby",
+          "Outside",
+          "Covered"
+        ],
+        "healthAfter": [
+          86,
+          94,
+          100,
+          100
+        ],
+        "healthAfterRepeat": [
+          86,
+          94,
+          100,
+          100
+        ],
+        "directEvents": [
+          8,
+          6
+        ],
+        "ownerUnchanged": true,
+        "headHits": 1,
+        "blastHits": 2,
+        "contact": "(300.00, 80.64, 201.50)",
+        "time": 13.2388935
+      },
+      "compiler": "codedom"
+    }
+  },
+  "hostDamage": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "activated": true,
+        "host": true,
+        "count": 1,
+        "direct": 86,
+        "nearby": 94,
+        "head": 1,
+        "blast": 2,
+        "impact": true,
+        "contact": "(297.26, 15.11, 22.50)",
+        "explosion": 6,
+        "radius": 2.5
+      },
+      "compiler": "codedom"
+    }
+  },
+  "networkRpc": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "host": true,
+        "ready": true,
+        "suppressedEffectDelta": 0,
+        "defaultEffectDelta": 1,
+        "damage": 6,
+        "radius": 2.5
+      },
+      "compiler": "codedom"
+    }
+  },
+  "campaign": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "scene": "Assets/Scenes/PracticeTutorial.unity",
+        "hit": true,
+        "damage": 8,
+        "defaultContactVfx": true,
+        "effectsCreated": 1
+      },
+      "compiler": "codedom"
+    }
+  },
+  "limits": "Photon host and replay path tested in editor; no second connected client tested.",
+  "captures": [
+    "burst_explosion_014.png",
+    "burst_explosion_039.png"
+  ]
+}

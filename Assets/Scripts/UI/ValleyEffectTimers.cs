@@ -9,7 +9,7 @@ namespace DogLife
     [DisallowMultipleComponent, DefaultExecutionOrder(500)]
     public sealed class ValleyEffectTimers : MonoBehaviour
     {
-        public enum EffectKind { Healing, Shield, Fury }
+        public enum EffectKind { Healing, Shield, Fury, SwordEnhancement }
         [Serializable] public sealed class Entry
         {
             public EffectKind effect;
@@ -22,6 +22,7 @@ namespace DogLife
         public CombatHealth health;
         public CombatShield shield;
         public ValleyFurySkill fury;
+        public ValleySwordEnhancement swordEnhancement;
         public RunEconomy economy;
         public Entry[] entries;
         readonly List<Entry> visibleEntries = new List<Entry>();
@@ -62,11 +63,14 @@ namespace DogLife
 
         float Remaining(EffectKind effect) => effect == EffectKind.Healing
             ? (economy ? economy.HealingPotionEffectRemaining : 0)
+            : effect == EffectKind.SwordEnhancement ? (swordEnhancement ? swordEnhancement.Remaining : 0)
             : effect == EffectKind.Fury ? (fury && fury.isActiveAndEnabled ? fury.EffectRemaining : 0)
             : (shield && shield.isActiveAndEnabled ? shield.Remaining : 0);
 
         float Fraction(EffectKind effect, float remaining)
         {
+            if (effect == EffectKind.SwordEnhancement) return swordEnhancement
+                ? Mathf.Clamp01(remaining / swordEnhancement.duration) : 0;
             if (effect == EffectKind.Fury) return fury ? Mathf.Clamp01(remaining / fury.TotalSeconds) : 0;
             if (effect == EffectKind.Healing)
                 return economy ? 1 - economy.HealingPotionEffectProgress : 0;

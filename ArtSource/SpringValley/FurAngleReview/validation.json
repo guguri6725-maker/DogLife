@@ -13,6 +13,20 @@
     "Dash scatter and hidden surface both return to zero after gathering",
     "No shader compiler messages or Unity console errors after the fix"
   ],
+  "lightingRevision": {
+    "date": "2026-12-07",
+    "rootCause": "Both fur and surface sampled _WorldSpaceLightPos0 without a lighting pass tag. The composited game camera reproduced bright strands over a dark body that positioned preview cameras did not expose.",
+    "fix": "Added ForwardBase and OnlyDirectional pass tags to both GoldenShiba.shader and GoldenShibaSurface.shader, giving both passes the same directional light.",
+    "verification": "Actual Corgi game camera, frozen pose, identical view before and after; additional rear, elevated and side views for both panda and Shiba.",
+    "before": "r2_actual_game_before.png",
+    "after": "r2_actual_game_lighting_fix.png",
+    "freshPlayChecks": [
+      "Panda dash retains black and pale coat colours; after gathering, _Motion.z and _DashSurfaceHidden both equal zero",
+      "Fresh SpringValley play session and campaign Title play-mode smoke check both report zero console errors",
+      "Restored SpringValley in edit mode; no scene, prefab or material values changed"
+    ],
+    "freshPlayScreenshot": "r2_panda_after_dash_final.png"
+  },
   "meshOrParticleCountChanged": false,
   "notTested": ["Two-client multiplayer", "GPU performance benchmark"],
   "backup": "GoldenShiba.before.shader.txt"

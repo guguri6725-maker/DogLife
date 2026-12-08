@@ -5,6 +5,8 @@ float _BarkJaw;
 // 다른 동물은 원본 UV의 무늬를 쓰고, 시바는 기존 절차형 무늬를 유지합니다.
 float _UseMeshCoat;
 sampler2D _CoatMap;
+float _ShibaEyes;
+float4 _EyeLeft, _EyeRight, _EyeSize;
 #include "PandaCoat.cginc"
 // 턱 관절이 없는 메시에서 아래 주둥이만 작게 회전합니다. 표면과 털에 같은 변형을 적용합니다.
 float shibaBarkLip(float3 p)
@@ -37,10 +39,39 @@ float shibaPatch(float3 p,float3 centre,float3 radius)
     float d=length((p-centre)/radius);
     return 1-smoothstep(.72,1,d);
 }
+float2 shibaEyeUV(float3 p, out float depth)
+{
+    // 원본 머리의 좌우 눈구멍은 약간 비대칭입니다. 변형 전 좌표로 눈을 얼굴에 고정합니다.
+    bool left = p.x < 0;
+    float3 delta = p - (left ? _EyeLeft.xyz : _EyeRight.xyz);
+    float3 tangent = left ? float3(.76,0,.65) : float3(.90,0,-.44);
+    float3 outward = left ? float3(-.65,0,.76) : float3(.44,0,.90);
+    depth = dot(delta,outward) / max(.001,_EyeSize.z);
+    return float2(dot(delta,tangent),delta.y) / max(float2(.001,.001),_EyeSize.xy);
+}
 float shibaEye(float3 p)
 {
-    // 별도로 추가했던 눈 입자 표현을 끄고 일반 털로 표시합니다.
-    return 0;
+    float depth;
+    float2 uv = shibaEyeUV(p,depth);
+    return (1-smoothstep(.82,1.04,length(uv))) * (1-smoothstep(.65,1,abs(depth)))
+        * saturate(_ShibaEyes) * (1-step(.5,_UseMeshCoat));
+}
+float3 shibaEyeColour(float3 p)
+{
+    float depth;
+    float2 uv = shibaEyeUV(p,depth);
+    // 검은 동공에 아주 작은 반사점만 더해 털색을 바꿔도 눈이 읽히게 합니다.
+    float iris = (1-smoothstep(.58,.88,length(uv))) * smoothstep(-.2,.6,-uv.y);
+    float glint = 1-smoothstep(.11,.22,length(uv-float2(-.22,.30)));
+    return lerp(float3(.010,.008,.006)+float3(.055,.027,.009)*iris,float3(.66,.69,.67),glint);
+}
+float shibaEyeFurMask(float3 p)
+{
+    float depth;
+    float2 uv = shibaEyeUV(p,depth);
+    // 눈 바깥에서 시작한 털끝도 동공 위를 가로지르지 않도록 작은 여유를 둡니다.
+    return (1-smoothstep(1.18,1.62,length(uv))) * (1-smoothstep(.8,1.5,abs(depth)))
+        * saturate(_ShibaEyes) * (1-step(.5,_UseMeshCoat));
 }
 float3 shibaCoat(float3 p,float3 n)
 {

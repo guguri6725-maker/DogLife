@@ -1,0 +1,27 @@
+{
+  "issue": "Upper bamboo fragments drifted upward while growing because attached rigidbodies used interpolation.",
+  "fix": "Prefab fragments use no interpolation while attached. Interpolation is enabled only after fracture detaches and synchronizes their physics poses.",
+  "attachment": {
+    "frames": 162,
+    "maximumSeamError": 0,
+    "maximumLocalError": 0,
+    "health": 20,
+    "interpolation": "None",
+    "stemCount": 16
+  },
+  "fracture": {
+    "frames": 171,
+    "previewError": 0,
+    "replacementPlaced": true,
+    "replacementSeamError": 0,
+    "dynamicFragments": 16,
+    "interpolatedFragments": 16,
+    "landingMinY": 14.7937336,
+    "landingMaxY": 15.1113234,
+    "oldCageDestroyed": true,
+    "orphanFragments": 0
+  },
+  "consoleErrors": 0,
+  "consoleWarnings": 0,
+  "screenshot": "summon_attachment_fixed.png"
+}

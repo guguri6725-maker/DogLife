@@ -27,9 +27,15 @@ Material:
         m_Texture: {fileID: 2800000, guid: b50dcde929d57d844a32dcd74a7767f2, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _CoatMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AnimBlend: 1
+    - _BarkJaw: 0
+    - _DashParticleWidth: 0
     - _Density: 1.45
     - _FurContrast: 0.2
     - _FurLength: 0.06
@@ -38,14 +44,21 @@ Material:
     - _GaitBlend: 0
     - _GrainGlow: 1.65
     - _GrainSize: 0.0055
+    - _HitFlash: 0
+    - _ShibaEyes: 1
     - _SurfaceLift: 0.016
+    - _UseMeshCoat: 0
     - _UseSkinMatrices: 0
     m_Colors:
     - _Amber: {r: 1, g: 0.72, b: 0.36, a: 1}
     - _AnimFrames: {r: 289, g: 289, b: 0, a: 0}
     - _AnimPrevious: {r: 289, g: 289, b: 0, a: 0}
+    - _CoatTint: {r: 0.67, g: 0.4, b: 0.19, a: 1}
     - _DashPath: {r: 0, g: 0, b: 0, a: 0}
     - _Ember: {r: 0.36, g: 0.18, b: 0.055, a: 1}
+    - _EyeLeft: {r: -0.123, g: 1.252, b: 0.621, a: 0}
+    - _EyeRight: {r: 0.089, g: 1.252, b: 0.663, a: 0}
+    - _EyeSize: {r: 0.038, g: 0.028, b: 0.035, a: 0}
     - _Glide: {r: 0, g: 0, b: 0, a: 1}
     - _Light: {r: 1, g: 0.875, b: 0.665, a: 1}
     - _Motion: {r: 0, g: 0, b: 0, a: 0}

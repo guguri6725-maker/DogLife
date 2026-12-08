@@ -1,0 +1,30 @@
+{
+  "scope": "SpringValley solo scene Q prototype; lobby and network loadouts unchanged",
+  "prefab": "Assets/Prefabs/SpringValley/Skills/ValleyBambooCage.prefab",
+  "authoring": "Native Hierarchy and Inspector tools replace primitive meshes with the optimized VARCO FBX; 16 stems, 32 renderers, 16 capsule colliders",
+  "health": 30,
+  "placementRange": "No skill distance cap; infinite cursor ray requires a real visible surface",
+  "terrain": { "minimumGroundNormalY": 0.2, "stemGroundSearchAboveAndBelowMetres": 6, "fixedHeightDifferenceLimit": false, "supportingFloorOverlapAllowed": true },
+  "model": { "sourceTriangles": 50000, "optimizedTrianglesPerStalk": 1982, "cageTriangles": 31712, "triangleReductionPercent": 96.04, "optimizedFbxBytes": 103756, "sourceFbxBytes": 6885692, "textureSize": "1024x1024 albedo and normal", "closedMeshBoundaryEdges": 0, "fractureCaps": true },
+  "activeLimit": 1,
+  "verified": [
+    "Q starts a translucent preview with zero enabled colliders and no cast shadows",
+    "Shared input handler confirms with a second Q or left click and cancels with right click",
+    "Confirm click does not start a basic attack",
+    "Far placement confirmed at (277, 30.99, 82), approximately 69 metres from the player",
+    "143 actual map samples: 120 valid, including 60.79-degree slope and 7.39 metres of total stem height spread",
+    "Uneven terrain placement confirmed at (282, 26.59, 22)",
+    "Nine horizontal wall aim samples and an upward sky ray all reject placement",
+    "UV seam vertices welded before decimation; optimized mesh has no open boundary edges",
+    "Final textured model, joined segment seams, oblique top cuts and capped fracture faces visually verified in Unity",
+    "Placed cage has 16 enabled obstacle colliders and terrain-adjusted stem heights",
+    "Real PlayerWeapons.DamageSegment sword hits reduce health 30 -> 20 -> 10 -> 0",
+    "Breaking immediately disables all colliders, animates stem tops outward and removes the object after 1.3 seconds",
+    "Fresh SpringValley play session and campaign Title smoke check have zero console errors",
+    "Latest model damage path confirmed at 30 -> 20 -> 10 -> 0, zero colliders immediately on break, object removed after animation",
+    "Latest preview uses alpha 0.34, zero enabled colliders, and right-click cancellation works",
+    "Scene and prefab saved; no lobby, network loadout or campaign changes in the VARCO replacement"
+  ],
+  "notTested": ["Physical keyboard automation", "Two-client multiplayer; this prototype is solo only"],
+  "images": ["varco_bamboo_detail_final.png", "varco_bamboo_breaking_final.png"]
+}

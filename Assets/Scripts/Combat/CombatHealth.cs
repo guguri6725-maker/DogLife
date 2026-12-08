@@ -129,6 +129,25 @@ namespace DogLife
             else if (!player && !keepBodyOnDeath) gameObject.SetActive(false);
         }
         // 원격 체력은 피해 판정을 반복하지 않고 표시와 사망 이벤트만 반영합니다.
+        // 소환물의 수명 종료는 피해 숫자나 피격 효과 없이 파괴 상태만 확정합니다.
+        internal void ExpireSummon()
+        {
+            if (Current <= 0) return;
+            Current = 0;
+            Died?.Invoke();
+        }
+
+        // SpringValley 자기장만 사용하는 환경 피해입니다. 보호막·대시 무적·분풀이 충전을 거치지 않습니다.
+        internal void DamageValleyStorm(float amount)
+        {
+            if (!ValleyStormZone.Instance || !ValleyNetworkRules.CanDamage || !player || Dead || phaseTransitionPending || amount <= 0) return;
+            float before = Current;
+            Current = Mathf.Max(0, Current - amount);
+            // 일반 피격의 경직·무적·카메라 반동을 만들지 않고 기존 사망 처리를 호출합니다.
+            if (Current < before) Damaged?.Invoke(before - Current);
+            if (Dead) { EndBlink(); Died?.Invoke(); }
+        }
+
         public void ApplyNetworkHealth(float value)
         {
             float before = Current; Current = Mathf.Clamp(value, 0, maxHealth);

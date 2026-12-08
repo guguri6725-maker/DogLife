@@ -133,9 +133,15 @@ namespace DogLife
         public void ReplayNetworkContact(Vector3 point,Vector3 direction) { OutgoingContact?.Invoke(point,direction); }
         public static bool Paused(Component actor)
         {var feedback=actor.GetComponent<CombatFeedback>();return feedback&&feedback.IsStopped;}
-        public static bool DealDamage(CombatHealth target,float amount,Vector3 contact,Vector3 direction,float power,Transform attacker,Color tint,bool useFullPlayerDamage=false,bool emphasized=false,int numberGroup=0,bool rangedHit=false,bool hitSlow=true,bool cameraFeedback=true,bool boomerangHit=false,bool lightMeleeHit=false,bool bowHit=false)
+        public static bool DealDamage(CombatHealth target,float amount,Vector3 contact,Vector3 direction,float power,Transform attacker,Color tint,bool useFullPlayerDamage=false,bool emphasized=false,int numberGroup=0,bool rangedHit=false,bool hitSlow=true,bool cameraFeedback=true,bool boomerangHit=false,bool lightMeleeHit=false,bool bowHit=false,bool contactVfx=true,InventoryWeapon weapon=null)
         {
             if(!target || !ValleyNetworkRules.CanDamage)return false;
+            // SpringValley 전용 도끼가 연결된 기본 공격만 독립된 충격 효과를 사용합니다.
+            var axeCombat = attacker ? attacker.GetComponent<BasicWeaponCombat>() : null;
+            bool axeImpact = contactVfx && weapon && weapon.weaponCategory == InventoryWeapon.WeaponCategory.Axe
+                && axeCombat && axeCombat.GuidedAxe;
+            if (axeImpact) hitSlow = false;
+            bool enhancedSword = ValleySwordEnhancement.ScaleDamage(attacker, weapon, target, ref amount, ref useFullPlayerDamage);
             ValleyFurySkill.ScaleDamage(attacker, target, ref amount, ref useFullPlayerDamage);
             if (attacker && target.TryGetComponent<ForestGuardianEncounter>(out var encounter)) encounter.NotifyAttacker(attacker);
             float before=target.Current;target.Damage(amount,useFullPlayerDamage,emphasized,numberGroup,contact);
@@ -147,8 +153,9 @@ namespace DogLife
                 var actor=ValleyNetworkRules.Actor(target);var boss=target.GetComponent<ValleyNetworkBoss>();
                 float damage = before - target.Current;
                 networkImpact = (actor && actor.Ready) || (boss && boss.Object && boss.Object.IsValid);
-                if(actor&&actor.Ready) actor.ReportImpact(contact,direction,power,tint,id,damage,emphasized,numberGroup,cameraFeedback);
-                else if(networkImpact) boss.ReportImpact(contact,direction,power,tint,id,damage,emphasized,numberGroup,cameraFeedback);
+                // 명중 시점의 강화 여부를 함께 보내 버프가 끝난 뒤 수신해도 같은 효과를 재생합니다.
+                if(actor&&actor.Ready) actor.ReportImpact(contact,direction,power,tint,id,damage,emphasized,numberGroup,cameraFeedback,contactVfx,enhancedSword,axeImpact);
+                else if(networkImpact) boss.ReportImpact(contact,direction,power,tint,id,damage,emphasized,numberGroup,cameraFeedback,contactVfx,enhancedSword,axeImpact);
             }
             // 실제 피해가 들어간 플레이어 공격에만 추가 명중 충격을 줍니다.
             if(!networkImpact&&!target.player&&attacker&&attacker.GetComponent<PlayerWeapons>())
@@ -161,9 +168,11 @@ namespace DogLife
                 if(hitSlow&&playerFeedback)playerFeedback.StartHitSlow(power,rangedHit,boomerangHit,lightMeleeHit,bowHit);
             }
             var targetFeedback=target.GetComponent<CombatFeedback>();
-            if (!networkImpact && !target.player)
+            // 고유 폭발이 있는 스킬은 공통 검 타격 이펙트만 생략합니다. 기본 공격은 기존대로 유지합니다.
+            if (axeImpact && !networkImpact) ValleyAxeImpact.Contact(axeCombat, contact, direction, power, enhancedSword);
+            else if (contactVfx && !networkImpact && (!target.player || enhancedSword))
                 CombatContactVfx.Spawn(contact, direction, tint, power, targetFeedback ? targetFeedback.contactEffectScale : 1,
-                    valley: ValleyFusionRoomService.IsValleyScene(target.gameObject.scene.path));
+                    valley: ValleyFusionRoomService.IsValleyScene(target.gameObject.scene.path), enhancedSword: enhancedSword);
             if(!target.Dead&&target.gameObject.activeInHierarchy)
             {
                 var feedback=target.GetComponent<CombatFeedback>();if(!feedback)feedback=target.gameObject.AddComponent<CombatFeedback>();

@@ -1,0 +1,31 @@
+{
+  "layoutPrefab": "Assets/Prefabs/SpringValley/Skills/ValleyShibaSummonFormation.prefab",
+  "layoutLocalOffsets": [[-1.08, 0.03, 0.1], [1.08, 0.03, 0.1], [0, 1.45, 0.3]],
+  "summonScale": 0.72,
+  "timingUnchanged": { "generation": 1, "shotInterval": 0.2 },
+  "upperDescent": {
+    "duration": 0.34,
+    "horizontalDistance": 1.2,
+    "measuredHeightAboveGround": [
+      {"elapsed": 0, "height": 1.45},
+      {"elapsed": 0.085, "height": 1.223438},
+      {"elapsed": 0.17, "height": 0.7250013},
+      {"elapsed": 0.255, "height": 0.2265635},
+      {"elapsed": 0.34, "height": 0},
+      {"elapsed": 0.43, "height": 0},
+      {"elapsed": 0.55, "height": 0}
+    ]
+  },
+  "prefabReferencesVerified": ["ValleyPlayer", "ValleyNetworkPlayer/Player", "SpringValley/Player"],
+  "shaderErrors": 0,
+  "soloVisualChecks": ["Left/right/above formation", "Tucked airborne paws", "Continuous descent", "Ground running after landing", "Coat markings and eyes"],
+  "network": {
+    "hostStarted": true,
+    "replicatedDropHeights": [0.03, 0.03, 1.45],
+    "finishAges": [4.078125, 4.265625, 4.734375],
+    "finishedStartTick": 0,
+    "remainingVisuals": 0,
+    "freshConsoleErrors": 0,
+    "limitation": "No separate second-client session"
+  }
+}

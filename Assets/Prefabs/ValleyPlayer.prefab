@@ -1271,27 +1271,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &7184248362005251091
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8835608600054156240}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c7febb93880a4d349b63c144140aad6a, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::DogLife.ValleySplitBlades
-  splitInterval: 1
-  summonedSize: 0.55
-  speed: 23
-  range: 45
-  degreesPerSecond: 22
-  damagePerBlade: 8
-  swordPrefab: {fileID: 5114271220875622700, guid: 1c2f54077eebc1c4a8949b990d4279c3, type: 3}
-  trailMaterial: {fileID: 2100000, guid: 4f4d1ae3b00e94c48b99a2df8cf06abf, type: 2}
-  meshTip: {x: 0.0745657, y: 1.000785, z: 0.0002133}
 --- !u!4 &7777132819060416908
 Transform:
   m_ObjectHideFlags: 0
@@ -1370,25 +1349,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3f86fbac750a56c4ebcf2ffc1945186c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DogLife.SideViewMotor
+  jumpSpeed: 8
+  jumpReleaseMultiplier: 0.45
+  maximumMantleHeight: 0.85
+  mantleDuration: 0.85
   meleeApproachEnabled: 1
   meleeApproachExtraRange: 1.6
   approachAngle: 25
   approachDuration: 0.13
   moveSpeed: 4
-  jumpSpeed: 8
   dashSpeed: 12
+  walkSpeedMultiplier: 0.5
+  jumpHeight: 1.1
   dashDuration: 0.22
   dashCooldown: 5
   dashInvulnerabilityDuration: 0.33
-  jumpReleaseMultiplier: 0.45
   groundMask:
     serializedVersion: 2
     m_Bits: 256
   visualRoot: {fileID: 7869998074099062538}
   movementCamera: {fileID: 0}
   visualYawOffset: 0
-  useValleyControls: 1
   readInput: 1
+  useValleyControls: 1
+  maximumSlopeAngle: 75
+  maximumStepHeight: 0.3
 --- !u!114 &8268262574708146055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1404,8 +1389,14 @@ MonoBehaviour:
   weaponSocket: {fileID: 8659214585635063999}
   leftWeaponSocket: {fileID: 4841719368310003390}
   aimCamera: {fileID: 0}
+  screenCenterAim: 0
   readInput: 1
   aimDistance: 100
+  whirlwindPreview: {fileID: 0}
+  barkSkill: {fileID: 0}
+  furySkill: {fileID: 0}
+  bambooCageSkill: {fileID: 0}
+  bambooShove: {fileID: 0}
 --- !u!114 &5450094878211740535
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1421,6 +1412,7 @@ MonoBehaviour:
   maxHealth: 25
   player: 1
   practiceTarget: 0
+  keepBodyOnDeath: 0
   playerHitInvulnerability: 0.7
   playerBlinkInterval: 0.08
 --- !u!114 &56225952523771661
@@ -1496,6 +1488,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 598a349351eb0ea40a20d3576ebd0798, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DogLife.BasicWeaponCombat
+  floatingAxePrefab: {fileID: 3680937161274776173, guid: b218f599551f41142bbc2b7df452b14c, type: 3}
   movesets:
   - {fileID: 11400000, guid: 094f11e263e56384ca768488149c70eb, type: 2}
   - {fileID: 11400000, guid: fa6826730f29e52429964258427521e1, type: 2}
@@ -1507,6 +1500,8 @@ MonoBehaviour:
   synthesizedComboVfx: {fileID: 5431388267656719117, guid: 457a4c2fa41efca44b219d64d9deb53e, type: 3}
   synthesizedSurroundVfx: {fileID: 5431388267656719117, guid: 836bad7fcdf5e3e41a9e9a431f780bd7, type: 3}
   continuationGrace: 0.15
+  swordPenultimateRecovery: 0.1
+  swordFinisherRecovery: 0.24
   strikeFacingLock: 0.045
   bowChargeSeconds: 1.2
   spiritBowRecoverySeconds: 0.4
@@ -1576,6 +1571,28 @@ MonoBehaviour:
   lifetime: 0.24
   minimumDistance: 0.15
   tint: {r: 0.48, g: 0.87, b: 1, a: 0.42}
+--- !u!114 &7184248362005251091
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8835608600054156240}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7febb93880a4d349b63c144140aad6a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DogLife.ValleySplitBlades
+  summonPrefab: {fileID: 5142524904430954303, guid: 04ff174a247389f4199ee4b5aa710bf2, type: 3}
+  formationLayout: {fileID: 2590440527815524225, guid: e4e4097eaff8f814392a2edc6488551f, type: 3}
+  whirlwindPreview: {fileID: 0}
+  anticipation: 0.7
+  chargeSpeed: 12.5
+  damage: 8
+  cooldown: 10
+  knockback: 1.5
+  explosionDamage: 6
+  explosionRadius: 2.5
 --- !u!1 &8981790564249692739
 GameObject:
   m_ObjectHideFlags: 0

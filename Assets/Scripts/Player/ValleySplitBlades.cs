@@ -1,467 +1,556 @@
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace DogLife
 {
+    // 기존 컴포넌트/장착 ID를 유지해 저장된 분열검을 소환 박치기로 교체합니다.
     [DisallowMultipleComponent]
     public sealed class ValleySplitBlades : MonoBehaviour
     {
-        [SerializeField, Min(.1f)] float splitInterval = 1f;
-        [SerializeField, Range(.2f, 1)] float summonedSize = .55f;
-        [SerializeField, Min(1)] float speed = 23, range = 45;
-        [SerializeField, Min(0)] float degreesPerSecond = 22, damagePerBlade = 8;
-        [SerializeField] GameObject swordPrefab;
-        [SerializeField] Material trailMaterial;
+        [SerializeField] ValleyShibaSummonVisual summonPrefab;
+        [SerializeField] Transform formationLayout;
         [SerializeField] ValleyWhirlwindPreview whirlwindPreview;
-        [SerializeField, Tooltip("Point of the blade in the sword mesh's local coordinates.")]
-        Vector3 meshTip;
-        const int Capacity = 4;
-        const double ShotInterval = .2;
+        [SerializeField, Min(.1f)] float anticipation = .7f;
+        [SerializeField, Min(1)] float chargeSpeed = 12.5f;
+        [SerializeField, Min(0)] float damage = 8, cooldown = 10, knockback = 1.5f;
+        [Header("박치기 후 범위 폭발")]
+        [SerializeField, Min(0)] float explosionDamage = 6;
+        [SerializeField, Min(.1f)] float explosionRadius = 2.5f;
+        const float FadeSeconds = 1.25f, Radius = .3f;
+        // 기존 분열검의 생성/연사 간격을 유지하고 최대 수만 3으로 줄입니다.
+        internal const int Capacity = 3;
+        internal const float SplitInterval = 1f, ShotInterval = .2f;
         const float SplitRelease = .26f;
-        const float Radius = .09f;
-        static readonly Color ImpactColor = new Color(1, .73f, .4f);
-
+        const float DropSeconds = .34f, DropDistance = 1.2f, RunBlendSeconds = .12f;
+        const float WalkoverHeight = 8f, WalkoverLookAhead = 1.65f;
         PlayerSpiritVisual spirit;
         PlayerWeapons weapons;
         BasicWeaponCombat basicAttack;
         CombatHealth health;
         ValleyPotionUse potion;
         ValleyNetworkActor actor;
+        ValleyBarkAnimationPreview barkPreview;
+        [SerializeField] ValleyAxeHook axeHook;
+        CapsuleCollider capsule;
         ValleyActiveSkills soloSkills;
-        internal ValleyActiveSkills EquippedSkills => ValleyNetworkRules.Active
-            ? (actor && actor.Ready ? actor.ActiveSkills : default)
-            : soloSkills;
-        readonly ValleySplitBladeVisual[] formation = new ValleySplitBladeVisual[Capacity];
-        readonly Stack<ValleySplitBladeVisual> pool = new Stack<ValleySplitBladeVisual>();
-        readonly List<Flight> flights = new List<Flight>();
-        readonly List<PendingBlade> pending = new List<PendingBlade>(Capacity);
-        readonly RaycastHit[] hitBuffer = new RaycastHit[32];
-        MeshFilter model;
-        Material[] resting, splitting;
-        Material fadedBone;
-        ParticleSystem embers;
-        ValleySplitThread splitThread;
-        float started, showEquippedAt, initialSize;
-        int sounded;
-        bool charging, awaitingVolley;
-        internal bool OwnsSwordVisual => charging || (!basicAttack.IsAttacking && (pending.Count > 0 || Time.time < showEquippedAt));
-        internal float EquippedSize => showEquippedAt > 0
-            ? Mathf.SmoothStep(summonedSize, 1, (Time.time - showEquippedAt) / .28f) : 1;
-        Vector3 MouseForward
+        sealed class Summon
+        {
+            public ValleyShibaSummonVisual visual;
+            public Vector3 position, heading, contact;
+            public float travelled, dropHeight, surfaceY, finishAge = -1;
+            public bool launched, landed, impact, networkEndApplied;
+        }
+        readonly Summon[] summons = new Summon[Capacity];
+        readonly System.Collections.Generic.HashSet<CombatHealth> explosionTargets = new System.Collections.Generic.HashSet<CombatHealth>();
+        readonly RaycastHit[] walkoverHits = new RaycastHit[24];
+        Color tint;
+        float started, nextReady, requestedAt, lastAge, releaseAge;
+        int shotCount;
+        bool active, awaiting, released;
+        internal ValleyActiveSkills EquippedSkills
         {
             get
             {
-                if (weapons.aimCamera) return weapons.WeaponAimRay.direction;
-                if (actor && actor.Ready && actor.AimForward.sqrMagnitude > .001f) return actor.AimForward;
-                return weapons.AimDirection;
+                if (ValleyNetworkRules.Active) return actor && actor.Ready ? actor.ActiveSkills : default;
+                var skills = soloSkills;
+                // 저장값은 건드리지 않고 임시 Q/E 입력과 HUD에 같은 테스트 장착을 보여 줍니다.
+                if (barkPreview && barkPreview.SceneTestEActive)
+                {
+                    skills.q = ValleyActiveSkill.SplitBlades;
+                    skills.e = ValleyActiveSkill.DefiantBark;
+                }
+                if (axeHook && axeHook.SceneTestActive) skills.q = ValleyActiveSkill.AxeHook;
+                return skills;
             }
         }
-        internal Vector3 MouseHeading => HorizontalHeading(MouseForward);
-        internal int ReadyCount => charging ? CountAt(Time.time - started) : 0;
-        internal int CountAt(float elapsed) => Mathf.Clamp(1 + Mathf.FloorToInt(elapsed / splitInterval), 1, Capacity);
-
-        sealed class Flight
-        {
-            public ValleySplitBladeVisual blade;
-            public Vector3 position, direction, aimOffset;
-            public float remaining, trailEnds;
-            public CombatHealth target;
-            public int volley, index;
-            public bool hasHit;
-            public Vector3 hitPoint, hitNormal;
-        }
-
-        struct PendingBlade
-        {
-            public Flight flight;
-            public int corner;
-            public double fireAt;
-            public Vector3 point, forward;
-        }
-
-        static Vector3 HorizontalHeading(Vector3 direction)
-        {
-            direction.y = 0;
-            return direction.sqrMagnitude > .000001f ? direction.normalized : Vector3.forward;
-        }
+        internal bool IsPreparing => awaiting || (active && !released);
+        internal bool OwnsSwordVisual => IsPreparing || (active && lastAge < releaseAge + ShotInterval * (shotCount - 1));
+        internal float EquippedSize => 1;
+        internal Vector3 MouseHeading => Horizontal(weapons && weapons.aimCamera ? weapons.WeaponAimRay.direction
+            : actor && actor.Ready ? actor.AimForward : weapons ? weapons.AimDirection : transform.forward);
+        internal float Cooldown => cooldown;
+        internal float Anticipation => anticipation;
+        internal bool IsActive => active;
+        internal bool IsReleased => released;
+        internal int ReadyCount => active && !released ? CountAt(Time.time - started) : 0;
+        internal int CountAt(float age) => Mathf.Clamp(1 + Mathf.FloorToInt(age / SplitInterval), 1, Capacity);
+        internal Vector3 PositionAt(int index) => summons[index].position;
+        internal Vector3 HeadingAt(int index) => summons[index].heading;
+        internal Vector3 ContactAt(int index) => summons[index].contact;
+        internal float DropHeightAt(int index) => summons[index].dropHeight;
+        internal float FinishAgeAt(int index) => summons[index].finishAge;
+        internal bool ImpactAt(int index) => summons[index].impact;
+        internal int LastHitCount { get; private set; }
+        internal int LastExplosionHitCount { get; private set; }
+        public float CooldownRemaining => ValleyNetworkRules.Active
+            ? actor && actor.Ready ? actor.SplitCooldownRemaining : 0 : Mathf.Max(0, nextReady - Time.time);
 
         void Awake()
         {
-            spirit = GetComponent<PlayerSpiritVisual>();
-            weapons = GetComponent<PlayerWeapons>();
-            health = GetComponent<CombatHealth>();
-            basicAttack = GetComponent<BasicWeaponCombat>();
-            potion = GetComponent<ValleyPotionUse>();
+            spirit = GetComponent<PlayerSpiritVisual>(); weapons = GetComponent<PlayerWeapons>();
+            health = GetComponent<CombatHealth>(); basicAttack = GetComponent<BasicWeaponCombat>();
+            potion = GetComponent<ValleyPotionUse>(); capsule = GetComponent<CapsuleCollider>();
             actor = GetComponentInParent<ValleyNetworkActor>();
+            barkPreview = GetComponent<ValleyBarkAnimationPreview>();
             if (!ValleyNetworkRules.Active) soloSkills = ValleyActiveSkills.Load(ValleyCharacterProfile.Load());
         }
-
         internal bool CanBegin()
         {
-            if (EquippedSkills.SlotOf(ValleyActiveSkill.SplitBlades) < 0 || !isActiveAndEnabled || !spirit || !spirit.isActiveAndEnabled || !swordPrefab || health.Dead
-                || gameObject.scene.name == "ValleyLobby" || basicAttack.IsAttacking || (potion && potion.IsHolding)
-                || weapons.BarkCasting || (whirlwindPreview && whirlwindPreview.IsPlaying)) return false;
-            if (ValleyNetworkRules.Active)
-            {
-                if (!actor || !actor.Ready || actor.ReturningToLobby) return false;
-                return ValleyCharacterCatalog.Shared.characters[actor.CharacterKind].id == "shiba";
-            }
-            return true;
+            if ((active && !released) || CooldownRemaining > 0 || EquippedSkills.SlotOf(ValleyActiveSkill.SplitBlades) < 0
+                || !isActiveAndEnabled || !spirit || !spirit.isActiveAndEnabled || !summonPrefab
+                || !formationLayout || formationLayout.childCount < Capacity || !health || health.Dead
+                || gameObject.scene.name == "ValleyLobby" || (basicAttack && basicAttack.IsAttacking)
+                || (potion && potion.IsHolding) || weapons.SkillCasting
+                || (whirlwindPreview && whirlwindPreview.IsPlaying)) return false;
+            if (!ValleyNetworkRules.Active) return true;
+            return actor && actor.Ready && !actor.ReturningToLobby
+                && ValleyCharacterCatalog.Shared.characters[actor.CharacterKind].id == "shiba";
         }
-
-        // Called by the weapon input owner so a firing click cannot also start a combo.
         internal bool HandleInput()
         {
-            if (!isActiveAndEnabled || Time.timeScale <= 0 || ValleyInventory.BlocksInput || GameSettingsWindow.BlocksGameplayInput
-                || EconomyWindow.BlocksInput || StoryBook.BlocksInput || BossCinematicUI.Hidden || SeasonLoadingScreen.IsLoading) return false;
-            int slot = EquippedSkills.SlotOf(ValleyActiveSkill.SplitBlades);
-            bool key = ValleyActiveSkills.Pressed(slot);
-            if (awaitingVolley) return true;
-            if (charging)
+            return ProcessInput(ValleyActiveSkills.Pressed(EquippedSkills.SlotOf(ValleyActiveSkill.SplitBlades)),
+                Input.GetMouseButtonDown(0), Input.GetMouseButtonDown(1));
+        }
+        internal bool ProcessInput(bool skillPressed, bool primaryPressed, bool cancelPressed = false)
+        {
+            // 승인 대기와 차징 중 우클릭은 발사보다 먼저 처리하고 이 프레임의 공격 입력을 소비합니다.
+            if (cancelPressed && IsPreparing) { TryCancelPreparation(); return true; }
+            if (awaiting) return true;
+            // 발사 클릭을 여기서 소비해 기본 공격이 함께 나가지 않게 합니다.
+            if (active && !released)
             {
-                if (key || Input.GetMouseButtonDown(0))
-                {
-                    Ray ray = weapons.WeaponAimRay;
-                    if (ValleyNetworkRules.Active)
-                    {
-                        awaitingVolley = true;
-                        actor.FireSplitBlades(ray, ReadyCount);
-                    }
-                    else ShootRay(ray, ReadyCount);
-                }
+                if (skillPressed || primaryPressed) TryFire();
                 return true;
             }
-            if (!key || !CanBegin()) return false;
-            Begin(0);
-            if (ValleyNetworkRules.Active) actor.StartSplitBlades(slot);
+            if (!skillPressed) return false;
+            TryActivate(); return true;
+        }
+        internal bool TryCancelPreparation()
+        {
+            if (!IsPreparing || InputBlocked) return false;
+            if (ValleyNetworkRules.Active)
+            {
+                if (!actor || !actor.Ready || !actor.IsLocal) return false;
+                awaiting = true; requestedAt = Time.unscaledTime;
+                actor.CancelSplitBlades();
+            }
+            else ClearCharge();
+            // 쿨타임은 발사할 때만 시작하므로 준비 취소에는 소모하지 않습니다.
             return true;
         }
-
-        internal void Begin(float elapsed)
+        bool InputBlocked => !ValleyNetworkRules.Local(this) || Time.timeScale <= 0
+            || ValleyInventory.BlocksInput || ValleyItemPickup.BlocksAttackFor(this)
+            || GameSettingsWindow.BlocksGameplayInput || EconomyWindow.BlocksInput || StoryBook.BlocksInput
+            || SkillWindow.BlocksGameplayInput || BossCinematicUI.Hidden || SeasonLoadingScreen.IsLoading;
+        public bool TryActivate()
         {
-            if (charging) return;
-            initialSize = pending.Count > 0 ? summonedSize : EquippedSize;
-            charging = true;
-            started = Time.time - elapsed;
-            sounded = CountAt(elapsed);
-            spirit.StowSword();
-            DrawFormation();
-        }
-
-        ValleySplitBladeVisual TakeBlade()
-        {
-            if (pool.Count > 0) return pool.Pop();
-            if (!model)
+            if (active && !released) return TryFire();
+            if (awaiting || !CanBegin() || InputBlocked) return false;
+            if (ValleyNetworkRules.Active)
             {
-                model = swordPrefab.GetComponentInChildren<MeshFilter>(true);
-                resting = model.GetComponent<MeshRenderer>().sharedMaterials;
-                fadedBone = new Material(resting[0]);
-                fadedBone.SetOverrideTag("RenderType", "Transparent");
-                fadedBone.SetFloat("_Mode", 2);
-                fadedBone.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                fadedBone.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-                fadedBone.SetInt("_ZWrite", 0);
-                fadedBone.EnableKeyword("_ALPHABLEND_ON");
-                fadedBone.renderQueue = (int)RenderQueue.Transparent;
-                splitting = (Material[])resting.Clone();
-                splitting[0] = fadedBone;
+                if (!actor.HasStateAuthority) { awaiting = true; requestedAt = Time.unscaledTime; }
+                actor.StartSplitBlades(EquippedSkills.SlotOf(ValleyActiveSkill.SplitBlades), MouseHeading);
             }
-            return new ValleySplitBladeVisual(transform, model, meshTip, resting, splitting,
-                trailMaterial ? trailMaterial : spirit.GrainMaterial);
-        }
-
-        Vector3 Corner(int index, Vector3 heading)
-        {
-            Vector3 topRight = SpiritFlyingSword.RestCentre(spirit, heading);
-            Vector3 right = Vector3.Cross(Vector3.up, heading);
-            Vector3 p = topRight;
-            if (index == 1 || index == 2)
-                p -= right * (2 * Vector3.Dot(topRight - spirit.SwordCentre, right));
-            if (index >= 2)
+            else
             {
-                p.y = Mathf.Max(spirit.SwordFloor + .38f, p.y - .85f);
-                p -= heading * .52f;
+                Begin(0, SpawnPoint(MouseHeading), MouseHeading, SummonTint());
             }
-            return p;
+            return true;
         }
-
-        void DrawFormation()
+        internal bool TryFire()
         {
-            float age = Time.time - started;
-            float settle = Mathf.SmoothStep(0, 1, age / .24f);
-            float stage = Mathf.Clamp(age / splitInterval, 0, Capacity - 1);
-            int parent = Mathf.FloorToInt(stage);
-            float phase = stage - parent;
-            Vector3 forward = MouseForward;
-            Vector3 heading = HorizontalHeading(forward);
-            var rotation = SpiritFlyingSword.RestPose(heading);
-            // PlayerWeapons also receives the replicated world-space aim point on remote avatars.
-            Vector3 point = weapons.AimPoint;
-            Vector3 from = Corner(parent, heading), to = Corner(Mathf.Min(parent + 1, Capacity - 1), heading);
-            Vector3 separation = (to - from).normalized;
-            float gather = Mathf.SmoothStep(0, 1, phase / SplitRelease)
-                * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(SplitRelease, .65f, phase)));
-            for (int i = 0; i <= parent; i++)
+            if (awaiting || !active || released || InputBlocked || health.Dead || (potion && potion.IsHolding)) return false;
+            Ray ray = weapons.WeaponAimRay;
+            if (ValleyNetworkRules.Active)
             {
-                formation[i] ??= TakeBlade();
-                Vector3 position = Corner(i, heading);
-                float compression = i == parent ? gather : 0;
-                formation[i].SetSize(i == 0 ? Mathf.Lerp(initialSize, summonedSize, settle) : summonedSize);
-                formation[i].Aim(position, ShotDirection(position, point, forward), rotation, i == 0 ? settle : 1);
-                formation[i].Blur(compression * .85f, separation, false);
+                if (!actor.HasStateAuthority) { awaiting = true; requestedAt = Time.unscaledTime; }
+                actor.FireSplitBlades(ray, ReadyCount);
             }
-            if (parent + 1 < Capacity && phase > SplitRelease)
+            else
             {
-                float u = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(SplitRelease, 1, phase));
-                Vector3 right = Vector3.Cross(Vector3.up, heading);
-                Vector3 arc = parent == 2 ? -heading * .85f
-                    : parent == 1 ? -right * .26f : Vector3.up * .28f;
-                var child = formation[parent + 1] ??= TakeBlade();
-                Vector3 position = Vector3.Lerp(from, to, u) + arc * (4 * u * (1 - u));
-                child.SetSize(summonedSize);
-                child.Aim(position, ShotDirection(position, point, forward), rotation);
-                child.Blur(1 - u, separation, true);
-                splitThread ??= new ValleySplitThread(transform, trailMaterial ? trailMaterial : spirit.GrainMaterial);
-                var source = formation[parent];
-                splitThread.Draw(Vector3.Lerp(source.Centre, source.Tip, .45f),
-                    Vector3.Lerp(child.Centre, child.Tip, .45f), heading, u);
+                float age = Time.time - started;
+                Release(age, CountAt(age), ray.direction, ResolveAim(ray));
+                nextReady = Time.time + cooldown;
             }
-            else splitThread?.Hide();
-            if (parent + 1 > sounded)
+            return true;
+        }
+        internal Vector3 ResolveAim(Ray ray)
+        {
+            Vector3 point = ray.GetPoint(100); float nearest = 100;
+            foreach (var hit in Physics.RaycastAll(ray, 100, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
             {
-                sounded = parent + 1;
-                for (int i = 0; i < 6; i++) spirit.EmitSwordCharge(formation[parent].Tip);
-                GameAudio.Play("Synthesis_Material_Add", from, .34f, .85f + parent * .13f);
+                if (hit.distance >= nearest || hit.transform.IsChildOf(transform) || !MonsterHurtbox.Accepts(hit.collider)) continue;
+                if (hit.collider.isTrigger && !hit.collider.GetComponentInParent<CombatHealth>()) continue;
+                nearest = hit.distance; point = hit.point;
             }
+            return point;
         }
-
-        internal void ResolveAim(Ray ray, out Vector3 point, out CombatHealth target)
+        internal Color SummonTint()
         {
-            point = ray.GetPoint(100);
-            target = null;
-            if (!FirstHit(ray, 100, 0, out var hit)) return;
-            point = hit.point;
-            var candidate = hit.collider.GetComponentInParent<CombatHealth>();
-            if (ValleyNetworkRules.CanHit(candidate, this) && !candidate.Dead) target = candidate;
-        }
-
-        void ShootRay(Ray ray, int count)
-        {
-            ResolveAim(ray, out var point, out var target);
-            Launch(count, point, ray.direction, target, target ? target.transform.InverseTransformPoint(point) : Vector3.zero);
-        }
-
-        static Vector3 ShotDirection(Vector3 origin, Vector3 point, Vector3 forward)
-        {
-            Vector3 delta = point - origin;
-            return Vector3.Dot(delta, forward) > 0 && delta.sqrMagnitude > .000001f ? delta.normalized : forward;
-        }
-
-        internal void Launch(int count, Vector3 point, Vector3 forward, CombatHealth target, Vector3 aimOffset, int volley = 0)
-        {
-            // Commit the count and aim once. The remaining blades follow the player's position until their turn.
-            double volleyStart = Time.timeAsDouble;
-            for (int i = 0; i < Mathf.Clamp(count, 1, Capacity); i++)
+            if (actor && actor.Ready)
             {
-                var blade = formation[i] ?? TakeBlade();
-                formation[i] = null;
-                blade.Blur(0, Vector3.zero, false);
-                blade.SetSize(summonedSize);
-                pending.Add(new PendingBlade {
-                    flight = new Flight { blade = blade, remaining = range, target = target, aimOffset = aimOffset, volley = volley, index = i },
-                    corner = i, fireAt = volleyStart + ShotInterval * i, point = point, forward = forward
-                });
+                int rgb = actor.CharacterColor == 0 ? 0xAB6630 : actor.CharacterColor - 1;
+                return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
             }
+            var profile = ValleyCharacterProfile.Load();
+            return profile != null && ValleyCharacterProfile.TryColor(profile.hex, out var value)
+                ? value : new Color(.67f, .40f, .19f);
+        }
+        internal Vector3 SpawnPoint(Vector3 direction)
+        { return FormationPoint(0, Horizontal(direction)); }
+        Vector3 FormationPoint(int index, Vector3 direction)
+        {
+            Vector3 foot = transform.position; if (capsule) foot.y = capsule.bounds.min.y;
+            Ground(foot, out foot);
+            // 좌우/상단 위치는 Hierarchy에서 만든 배치 프리팹의 세 기준점을 읽습니다.
+            Vector3 local = formationLayout.GetChild(index).localPosition;
+            Vector3 side = Vector3.Cross(Vector3.up, direction) * local.x;
+            Vector3 offset = direction * local.z + side;
+            float ahead = offset.magnitude; direction = offset.normalized;
+            // 가까운 벽 뒤에 소환되지 않도록 출발 위치부터 검사합니다.
+            foreach (var hit in Physics.SphereCastAll(foot + Vector3.up * .6f, Radius, direction, ahead,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<CombatHealth>()
+                    || Walkover(hit.collider) || hit.normal.y > .55f) continue;
+                ahead = Mathf.Min(ahead, Mathf.Max(0, hit.distance - .05f));
+            }
+            var point = foot + direction * ahead;
+            return (Ground(point, out var floor) ? floor : foot) + Vector3.up * local.y;
+        }
+        internal void Begin(float age, Vector3 origin, Vector3 direction, Color color)
+        {
             ClearCharge();
-            UpdatePendingBlades();
+            if (!summonPrefab) return;
+            tint = color; started = Time.time - age; lastAge = age; releaseAge = -1; shotCount = 0;
+            active = true; released = false; LastHitCount = LastExplosionHitCount = 0;
+            spirit.StowSword();
+            DrawFormation(age, Horizontal(direction));
         }
-
-        void UpdatePendingBlades()
+        Summon EnsureSummon(int index, Vector3 direction)
         {
-            for (int i = 0; i < pending.Count;)
-            {
-                var shot = pending[i];
-                var heading = HorizontalHeading(shot.forward);
-                var position = Corner(shot.corner, heading);
-                float untilShot = (float)(shot.fireAt - Time.timeAsDouble);
-                bool fire = untilShot <= .000001f;
-                // The next hilt draws back briefly without delaying its scheduled release.
-                float draw = Mathf.SmoothStep(0, 1, 1 - untilShot / .12f);
-                if (shot.corner > 0) position -= ShotDirection(position, shot.point, shot.forward) * (.2f * draw);
-                if (fire) position = weapons.SafeLaunchOrigin(position);
-                var direction = ShotDirection(position, shot.point, shot.forward);
-                var flight = shot.flight;
-                flight.blade.Aim(position, direction, SpiritFlyingSword.RestPose(heading));
-                if (!fire) { i++; continue; }
-
-                pending.RemoveAt(i);
-                flight.position = position;
-                flight.direction = direction;
-                flight.blade.BeginFlight();
-                EmitBurst(flight.blade.Heel, -direction, false);
-                flights.Add(flight);
-                GameAudio.Play("SwordAttack", position, .65f, 1.05f + .08f * shot.corner);
-                showEquippedAt = Time.time + .18f;
-            }
+            if (summons[index] != null) return summons[index];
+            var s = new Summon { position = FormationPoint(index, direction), heading = direction };
+            // Hierarchy에서 만든 프리팹을 재생할 때만 복제합니다.
+            s.visual = Instantiate(summonPrefab, s.position, Quaternion.LookRotation(direction));
+            s.visual.gameObject.SetActive(true); s.visual.Configure(tint);
+            summons[index] = s;
+            return s;
         }
-
-        void CancelPendingBlades()
+        void DrawFormation(float age, Vector3 direction)
         {
-            foreach (var shot in pending) Recycle(shot.flight.blade);
-            pending.Clear();
-        }
-
-        bool FirstHit(Ray ray, float distance, float radius, out RaycastHit closest)
-        {
-            int n = radius > 0
-                ? Physics.SphereCastNonAlloc(ray, radius, hitBuffer, distance, ~0, QueryTriggerInteraction.Collide)
-                : Physics.RaycastNonAlloc(ray, hitBuffer, distance, ~0, QueryTriggerInteraction.Collide);
-            var hits = hitBuffer;
-            if (n == hits.Length)
-            {
-                hits = radius > 0 ? Physics.SphereCastAll(ray, radius, distance, ~0, QueryTriggerInteraction.Collide)
-                    : Physics.RaycastAll(ray, distance, ~0, QueryTriggerInteraction.Collide);
-                n = hits.Length;
-            }
-            closest = default;
-            float best = float.PositiveInfinity;
-            for (int i = 0; i < n; i++)
-            {
-                var hit = hits[i];
-                if (hit.distance >= best || hit.collider.transform.IsChildOf(transform) || !MonsterHurtbox.Accepts(hit.collider)) continue;
-                closest = hit;
-                best = hit.distance;
-            }
-            return best < float.PositiveInfinity;
-        }
-
-        void LateUpdate()
-        {
-            if (ValleyNetworkRules.Active && actor && actor.Ready) actor.SyncSplitCharge(this);
-            if (charging)
-            {
-                if (health.Dead || !spirit.isActiveAndEnabled || (potion && potion.IsHolding)) ClearCharge();
-                else DrawFormation();
-            }
-            if (pending.Count > 0)
-            {
-                if (health.Dead || !spirit.isActiveAndEnabled || (actor && actor.Ready && actor.ReturningToLobby))
-                    CancelPendingBlades();
-                else UpdatePendingBlades();
-            }
-            for (int i = flights.Count - 1; i >= 0; i--)
-            {
-                var flight = flights[i];
-                if (flight.trailEnds == 0)
-                {
-                    if (Advance(flight, Time.deltaTime)) continue;
-                    flight.trailEnds = Time.time + flight.blade.FinishFlight();
-                }
-                if (Time.time < flight.trailEnds) continue;
-                Recycle(flight.blade);
-                flights.RemoveAt(i);
-            }
-        }
-
-        bool Advance(Flight flight, float dt)
-        {
-            if (flight.hasHit)
-            {
-                HitEffect(flight, flight.hitPoint, flight.hitNormal);
-                return false;
-            }
-            if (flight.target && flight.target.isActiveAndEnabled && !flight.target.Dead)
-            {
-                var desired = (flight.target.transform.TransformPoint(flight.aimOffset) - flight.position).normalized;
-                if (Vector3.Dot(flight.direction, desired) > .8f)
-                    flight.direction = Vector3.RotateTowards(flight.direction, desired, degreesPerSecond * Mathf.Deg2Rad * dt, 0);
-                else flight.target = null;
-            }
-            float distance = Mathf.Min(speed * dt, flight.remaining);
-            if (distance > 0 && (flight.volley == 0 || actor.HasStateAuthority) &&
-                FirstHit(new Ray(flight.position, flight.direction), distance, Radius, out var hit))
-            {
-                var target = hit.collider.GetComponentInParent<CombatHealth>();
-                if (ValleyNetworkRules.CanHit(target, this) && !target.Dead && ValleyNetworkRules.CanDamage)
-                    CombatFeedback.DealDamage(target, damagePerBlade, hit.point, flight.direction, .6f, transform,
-                        ImpactColor, rangedHit: true, hitSlow: false);
-                HitEffect(flight, hit.point, hit.normal);
-                if (flight.volley != 0) actor.ReportSplitHit(flight.volley, flight.index, hit.point, hit.normal);
-                return false;
-            }
-            flight.position += flight.direction * distance;
-            flight.blade.Aim(flight.position, flight.direction);
-            flight.remaining -= distance;
-            return flight.remaining > 0;
-        }
-
-        void HitEffect(Flight flight, Vector3 point, Vector3 normal)
-        {
-            flight.blade.Aim(point, flight.direction);
-            EmitBurst(point + normal * .035f, normal, true);
-        }
-
-        internal void ReceiveHit(int volley, int index, Vector3 point, Vector3 normal)
-        {
-            // A host hit can arrive while a later blade is still in its local launch queue.
-            foreach (var shot in pending)
-                if (MarkHit(shot.flight, volley, index, point, normal)) return;
-            foreach (var flight in flights)
-                if (flight.trailEnds == 0 && MarkHit(flight, volley, index, point, normal)) return;
-            EmitBurst(point + normal * .035f, normal, true);
-        }
-
-        static bool MarkHit(Flight flight, int volley, int index, Vector3 point, Vector3 normal)
-        {
-            if (flight.volley != volley || flight.index != index) return false;
-            flight.hasHit = true;
-            flight.hitPoint = point;
-            flight.hitNormal = normal;
-            return true;
-        }
-
-        void EmitBurst(Vector3 origin, Vector3 normal, bool impact)
-        {
-            if (!embers) embers = SpiritFloatingBow.CreateDust("Split sword embers", transform, spirit.GrainMaterial, true);
-            var side = Vector3.Cross(normal, Mathf.Abs(normal.y) < .9f ? Vector3.up : Vector3.right).normalized;
-            var up = Vector3.Cross(normal, side);
-            int count = impact ? 14 : 10;
-            for (int i = 0; i < count; i++)
-            {
-                float angle = (i + Random.Range(-.18f, .18f)) * (2 * Mathf.PI / count);
-                Vector3 radial = side * Mathf.Cos(angle) + up * Mathf.Sin(angle);
-                embers.Emit(new ParticleSystem.EmitParams {
-                    position = origin + radial * (impact ? .04f : .12f),
-                    velocity = radial * Random.Range(.8f, 2.1f) + normal * (impact ? Random.Range(.8f, 2.8f) : .45f),
-                    startLifetime = Random.Range(.12f, .24f), startSize = Random.Range(.045f, .09f),
-                    startColor = (i & 1) == 0 ? SpiritFloatingBow.Honey : SpiritFloatingBow.Coral
-                }, 1);
-            }
-        }
-
-        void Recycle(ValleySplitBladeVisual blade) { blade.Hide(); pool.Push(blade); }
-        internal void ClearCharge()
-        {
-            splitThread?.Hide();
-            charging = awaitingVolley = false;
             for (int i = 0; i < Capacity; i++)
             {
-                if (formation[i] == null) continue;
-                Recycle(formation[i]);
-                formation[i] = null;
+                float birth = i == 0 ? 0 : (i - 1) * SplitInterval + SplitRelease * SplitInterval;
+                if (age < birth) continue;
+                bool isNew = summons[i] == null;
+                var s = EnsureSummon(i, direction);
+                s.position = FormationPoint(i, direction); s.heading = direction;
+                bool floating = formationLayout.GetChild(i).localPosition.y > .25f;
+                var hover = floating ? Vector3.up * (Mathf.Sin(age * 2.2f) * .025f) : Vector3.zero;
+                s.visual.transform.SetPositionAndRotation(s.position + hover,
+                    Quaternion.LookRotation(direction) * Quaternion.Euler(floating ? -6 : 0, 0, 0));
+                // 첫 소환은 .24초, 이후 분열은 기존 .26~1 구간에 걸쳐 모습을 갖춥니다.
+                float duration = i == 0 ? .24f : SplitInterval * (1 - SplitRelease);
+                s.visual.Present(Mathf.Clamp01((age - birth) / duration) * anticipation, anticipation, -1, false, floating ? 1 : 0);
+                if (isNew && age - birth < .15f) GameAudio.Play("Synthesis_Material_Add", s.position, .4f, .85f + i * .13f);
             }
         }
-
-        void OnDisable()
+        internal void Release(float age, int count, Vector3 direction, Vector3 point)
         {
-            ClearCharge();
-            CancelPendingBlades();
-            foreach (var flight in flights) Recycle(flight.blade);
-            flights.Clear();
-            if (embers) embers.Clear();
-            showEquippedAt = 0;
+            if (!active || released) return;
+            awaiting = false; released = true; releaseAge = age; shotCount = Mathf.Clamp(count, 1, CountAt(age));
+            direction = Horizontal(direction);
+            for (int i = 0; i < Capacity; i++)
+            {
+                if (i >= shotCount)
+                {
+                    if (summons[i] != null && summons[i].visual) Destroy(summons[i].visual.gameObject);
+                    summons[i] = null; continue;
+                }
+                var s = EnsureSummon(i, direction);
+                s.position = FormationPoint(i, direction);
+                s.dropHeight = Ground(s.position, out var floor, 2) ? Mathf.Max(0, s.position.y - floor.y) : 0;
+                s.surfaceY = s.position.y - s.dropHeight;
+                Vector3 aim = Vector3.ProjectOnPlane(point - s.position, Vector3.up);
+                s.heading = aim.sqrMagnitude > .001f && Vector3.Dot(aim, direction) > 0 ? aim.normalized : direction;
+            }
         }
-        void OnDestroy() { if (fadedBone) Destroy(fadedBone); }
+        internal void SetLaunch(int index, Vector3 position, Vector3 direction, float dropHeight = 0)
+        {
+            summons[index].position = position; summons[index].heading = Horizontal(direction);
+            summons[index].dropHeight = Mathf.Max(0, dropHeight);
+            summons[index].surfaceY = position.y - summons[index].dropHeight;
+        }
+        internal void RejectRequest() { awaiting = false; }
+        internal void ClearCharge()
+        {
+            awaiting = active = released = false;
+            for (int i = 0; i < Capacity; i++)
+            {
+                if (summons[i] != null && summons[i].visual) Destroy(summons[i].visual.gameObject);
+                summons[i] = null;
+            }
+        }
+        void LateUpdate()
+        {
+            if (awaiting && Time.unscaledTime - requestedAt > 2) awaiting = false;
+            if (ValleyNetworkRules.Active)
+            {
+                if (actor && actor.Ready) actor.SyncSplitCharge(this);
+                return;
+            }
+            if (!active) return;
+            if (health.Dead || !spirit.isActiveAndEnabled || (potion && potion.IsHolding)) { ClearCharge(); return; }
+            Advance(Time.time - started, true);
+        }
+        internal void Advance(float age, bool authority)
+        {
+            if (!active) return;
+            lastAge = age;
+            if (!released) { DrawFormation(age, MouseHeading); return; }
+            bool finished = true;
+            for (int i = 0; i < shotCount; i++)
+            {
+                var s = summons[i];
+                float fireAt = releaseAge + ShotInterval * i;
+                if (age >= fireAt && !s.launched)
+                {
+                    s.launched = true;
+                    if (age < fireAt + .2f) { s.visual.TakeOff(s.dropHeight > .25f); GameAudio.Play("SwordAttack", s.position, .45f, .75f + i * .08f); }
+                }
+                AdvanceSummon(s, age, fireAt, authority);
+                if (s.finishAge < 0 || age - s.finishAge < FadeSeconds) finished = false;
+                else if (s.visual) Destroy(s.visual.gameObject);
+            }
+            // 최종 충돌 상태는 방장이 전송할 때까지 남기고 보이는 복제본만 정리합니다.
+            if (finished)
+            {
+                active = false;
+                foreach (var s in summons) if (s != null && s.visual) Destroy(s.visual.gameObject);
+            }
+        }
+        void AdvanceSummon(Summon s, float age, float fireAt, bool authority)
+        {
+            if (!s.visual) return;
+            bool drop = s.dropHeight > .25f;
+            float elapsed = Mathf.Max(0, age - fireAt);
+            if (s.launched && s.finishAge < 0)
+            {
+                // 거리로 종료하지 않고 적/벽 충돌 또는 지면 이탈 때만 끝냅니다.
+                float goal = TravelAt(elapsed, drop);
+                // 한 프레임에 먼 거리를 이동해도 지형과 첫 충돌을 빠뜨리지 않습니다.
+                while (s.travelled < goal - .0001f && s.finishAge < 0)
+                {
+                    float step = Mathf.Min(.15f, goal - s.travelled);
+                    // 위에서 내려오는 강아지의 공중 높이와 바위를 넘는 지면 높이를 분리합니다.
+                    var foot = new Vector3(s.position.x, s.surfaceY, s.position.z);
+                    if (!TravelGround(foot, foot + s.heading * step, s.heading, out var next))
+                    { if (authority) Finish(s, age, false, s.position); break; }
+                    float surfaceY = next.y;
+                    if (drop)
+                    {
+                        // 작은 이동 구간마다 포물선 높이를 계산해 벽을 뚫거나 바닥으로 순간 이동하지 않습니다.
+                        float u = Mathf.Clamp01((Mathf.Sqrt(.16f + 2.4f * (s.travelled + step) / DropDistance) - .4f) / 1.2f);
+                        next.y += s.dropHeight * (1 - Mathf.SmoothStep(0, 1, u));
+                    }
+                    if (authority && Sweep(s.position, next, s.heading, out var target, out var point, out var distance))
+                    {
+                        s.position = Vector3.Lerp(s.position, next, Mathf.Clamp01(distance / Mathf.Max(.0001f, Vector3.Distance(s.position, next))));
+                        int previousHits = LastHitCount;
+                        if (target && !target.Dead && ValleyNetworkRules.CanHit(target, this)) Strike(target, point, s.heading);
+                        // 직접 맞은 적도 별도의 폭발 피해를 받습니다. 방장/솔로만 한 번 판정합니다.
+                        if (Explode(point, s.heading) && LastHitCount == previousHits) ReportContact();
+                        Finish(s, age, true, point); break;
+                    }
+                    s.position = next; s.surfaceY = surfaceY; s.travelled += step;
+                }
+            }
+            float uDrop = drop ? Mathf.Clamp01(elapsed / DropSeconds) : 1;
+            float air = drop ? 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.55f, 1, uDrop)) : 0;
+            float landing = drop && elapsed >= DropSeconds ? Mathf.Sin(Mathf.Clamp01((elapsed - DropSeconds) / .18f) * Mathf.PI) : 0;
+            float pitch = drop ? Mathf.Lerp(-6, 0, uDrop) + Mathf.Sin(uDrop * Mathf.PI) * 14 : 0;
+            s.visual.transform.SetPositionAndRotation(s.position, Quaternion.LookRotation(s.heading) * Quaternion.Euler(pitch, 0, 0));
+            if (drop && s.launched && !s.landed && uDrop >= 1 && s.finishAge < 0)
+            { s.landed = true; s.visual.Land(); }
+            float visualAge = anticipation + elapsed;
+            float visualEnd = s.finishAge < 0 ? -1 : anticipation + Mathf.Max(0, s.finishAge - fireAt);
+            s.visual.Present(visualAge, anticipation, visualEnd, s.impact, air, landing);
+        }
+        float TravelAt(float elapsed, bool drop)
+        {
+            if (!drop) return elapsed * chargeSpeed;
+            float u = Mathf.Clamp01(elapsed / DropSeconds);
+            float approach = DropDistance * (.4f * u + .6f * u * u);
+            float run = Mathf.Max(0, elapsed - DropSeconds), blend = Mathf.Min(run, RunBlendSeconds);
+            float landingSpeed = DropDistance * 1.6f / DropSeconds;
+            return approach + landingSpeed * blend + (chargeSpeed - landingSpeed) * blend * blend / (2 * RunBlendSeconds)
+                + chargeSpeed * Mathf.Max(0, run - RunBlendSeconds);
+        }
+        bool Ground(Vector3 point, out Vector3 grounded, float extraDrop = 0)
+        {
+            grounded = point; float nearest = float.MaxValue; bool found = false;
+            foreach (var hit in Physics.RaycastAll(point + Vector3.up * .85f, Vector3.down, 2.1f + extraDrop,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<CombatHealth>()
+                    || hit.normal.y < .45f || hit.distance >= nearest) continue;
+                nearest = hit.distance; grounded = hit.point; found = true;
+            }
+            return found;
+        }
+        static bool Walkover(Collider collider)
+        {
+            var surface = collider.GetComponentInParent<ValleySummonWalkoverSurface>();
+            return surface && surface.isActiveAndEnabled;
+        }
+        bool TravelGround(Vector3 from, Vector3 to, Vector3 heading, out Vector3 grounded)
+        {
+            // 앞쪽 바위 윗면을 미리 읽어 올라가고, 지나간 뒤에는 부드럽게 지면으로 내려옵니다.
+            bool found = Ground(to, out var floor, WalkoverHeight);
+            float height = found ? floor.y : float.NegativeInfinity;
+            float underfoot = height;
+            for (int i = 0; i <= 3; i++)
+            {
+                var probe = to + heading * (WalkoverLookAhead * i / 3f);
+                int count = Physics.RaycastNonAlloc(probe + Vector3.up * WalkoverHeight, Vector3.down,
+                    walkoverHits, WalkoverHeight * 2, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                var hits = count == walkoverHits.Length
+                    ? Physics.RaycastAll(probe + Vector3.up * WalkoverHeight, Vector3.down, WalkoverHeight * 2,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) : walkoverHits;
+                if (hits != walkoverHits) count = hits.Length;
+                for (int j = 0; j < count; j++)
+                {
+                    var hit = hits[j];
+                    if (hit.normal.y < .35f || !Walkover(hit.collider)) continue;
+                    height = Mathf.Max(height, hit.point.y + .035f); found = true;
+                    if (i == 0) underfoot = Mathf.Max(underfoot, hit.point.y + .035f);
+                }
+            }
+            grounded = to;
+            if (!found) return false;
+            float step = Vector3.Distance(from, to);
+            grounded.y = Mathf.Max(underfoot, Mathf.MoveTowards(from.y, height, step * (height > from.y ? 3.8f : 2.4f)));
+            return true;
+        }
+        bool Sweep(Vector3 from, Vector3 to, Vector3 heading, out CombatHealth target, out Vector3 point, out float distance)
+        {
+            var start = from + Vector3.up * .64f + heading * .5f;
+            var delta = to - from; float length = delta.magnitude;
+            target = null; point = start; distance = float.PositiveInfinity;
+            // 이미 머리와 겹친 상대도 첫 프레임에 처리합니다.
+            foreach (var c in Physics.OverlapSphere(start, Radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+            {
+                if (!Candidate(c, out var hp)) continue;
+                if (!hp && c.ClosestPoint(start).y < start.y - Radius * .8f) continue;
+                target = hp; point = c.ClosestPoint(start); distance = 0; return true;
+            }
+            if (length <= .00001f) return false;
+            foreach (var hit in Physics.SphereCastAll(start, Radius, delta / length, length,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+            {
+                if (hit.distance >= distance || !Candidate(hit.collider, out var hp) || (!hp && hit.normal.y > .55f)) continue;
+                distance = hit.distance; target = hp; point = hit.point;
+            }
+            return !float.IsPositiveInfinity(distance);
+        }
+        bool Candidate(Collider c, out CombatHealth hp)
+        {
+            hp = c.GetComponentInParent<CombatHealth>();
+            if (c.transform.IsChildOf(transform) || !MonsterHurtbox.Accepts(c)) return false;
+            if (hp) return hp != health && !hp.Dead && ValleyNetworkRules.CanHit(hp, this);
+            return !c.isTrigger && !Walkover(c);
+        }
+        void Strike(CombatHealth target, Vector3 point, Vector3 heading)
+        {
+            bool accepted = false;
+            System.Action<float, Vector3> receive = (amount, contact) => accepted = true;
+            target.HitReceived += receive;
+            try { CombatFeedback.DealDamage(target, damage, point, heading, 1.1f, transform, tint,
+                useFullPlayerDamage: true, hitSlow: false, cameraFeedback: false, contactVfx: false); }
+            finally { target.HitReceived -= receive; }
+            if (!accepted) return;
+            LastHitCount++;
+            if (!target.Dead && !IsBoss(target))
+            {
+                var other = ValleyNetworkRules.Actor(target); var motor = target.GetComponent<PlayerMotor>();
+                if (ValleyNetworkRules.Active && other) other.ApplyBambooPush(heading, knockback, .28f);
+                else if (motor) motor.ApplyKnockback(heading, 2 * knockback / .28f, 0, .28f);
+                else if (target.TryGetComponent<ValleyShoveReceiver>(out var receiver)) receiver.Push(heading, knockback, .28f);
+            }
+            ReportContact();
+        }
+        bool Explode(Vector3 point, Vector3 heading)
+        {
+            if (!ValleyNetworkRules.CanDamage || explosionDamage <= 0) return false;
+            explosionTargets.Clear(); bool hitAny = false;
+            var origin = point - heading * .08f;
+            foreach (var collider in Physics.OverlapSphere(point, explosionRadius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+            {
+                if (!MonsterHurtbox.Accepts(collider)) continue;
+                var target = collider.GetComponentInParent<CombatHealth>();
+                if (!target || target == health || target.Dead || !ValleyNetworkRules.CanHit(target, this)
+                    || explosionTargets.Contains(target)) continue;
+                Vector3 contact = collider.ClosestPoint(origin);
+                if (!ExplosionVisible(origin, contact)) continue;
+                // 몸체에 여러 콜라이더가 있어도 한 폭발당 피해는 한 번만 적용합니다.
+                explosionTargets.Add(target);
+                bool accepted = false;
+                System.Action<float, Vector3> receive = (amount, hit) => accepted = true;
+                target.HitReceived += receive;
+                Vector3 outward = Vector3.ProjectOnPlane(target.transform.position - point, Vector3.up).normalized;
+                if (outward.sqrMagnitude < .01f) outward = heading;
+                try { CombatFeedback.DealDamage(target, explosionDamage, contact, outward, 1.1f, transform, tint,
+                    useFullPlayerDamage: true, numberGroup: 0, hitSlow: false, cameraFeedback: false, contactVfx: false); }
+                finally { target.HitReceived -= receive; }
+                if (accepted) { LastExplosionHitCount++; hitAny = true; }
+            }
+            return hitAny;
+        }
+        bool ExplosionVisible(Vector3 origin, Vector3 contact)
+        {
+            var delta = contact - origin; float distance = delta.magnitude;
+            if (distance < .02f) return true;
+            // 다른 적은 폭발을 가리지 않지만, 단단한 벽 너머에는 피해가 전달되지 않습니다.
+            foreach (var hit in Physics.RaycastAll(origin, delta / distance, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<CombatHealth>()) continue;
+                if (hit.distance < distance - .02f) return false;
+            }
+            return true;
+        }
+        void ReportContact()
+        {
+            if (actor && actor.Ready && actor.HasStateAuthority) actor.ReportSummonContact();
+            else ContactFeedback();
+        }
+        static bool IsBoss(CombatHealth target) => target.GetComponent<ForestGuardianEncounter>()
+            || target.GetComponent<SpringBoarBoss>() || target.GetComponent<SpringBoarPhaseTwo>()
+            || target.GetComponent<KrakenBoss>() || target.GetComponent<KrakenPhaseTwo>()
+            || target.GetComponent<HarvestReaperBoss>() || target.GetComponent<FrozenKnightBoss>();
+        internal void ContactFeedback()
+        {
+            if (!ValleyNetworkRules.Local(this)) return;
+            var camera = weapons.aimCamera ? weapons.aimCamera.GetComponent<PlayerCamera>() : null;
+            if (camera) camera.WeaponContact(transform, 1.1f);
+        }
+        void Finish(Summon s, float age, bool hit, Vector3 contact)
+        {
+            if (s.finishAge >= 0) return;
+            s.finishAge = age; s.impact = hit; s.contact = contact;
+            if (s.visual) s.visual.Finish(hit, contact);
+            if (hit) GameAudio.Play("SwordHit", contact, .55f, .8f);
+        }
+        internal void ApplyNetworkEnd(int index, float age, Vector3 point, bool hit, Vector3 contact)
+        {
+            var s = summons[index];
+            if (age < 0 || s == null || s.networkEndApplied) return;
+            s.networkEndApplied = true;
+            s.position = point; s.finishAge = -1;
+            Finish(s, age, hit, contact);
+        }
+        static Vector3 Horizontal(Vector3 direction)
+        { direction.y = 0; return direction.sqrMagnitude > .0001f ? direction.normalized : Vector3.forward; }
+        void OnDisable() { ClearCharge(); }
     }
 }

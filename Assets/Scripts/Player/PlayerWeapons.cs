@@ -34,6 +34,11 @@ namespace DogLife
         // 주 궤적의 좌표와 두께를 판정에서도 공유합니다. 잔상/파편은 피해를 주지 않습니다.
         public bool LastMeleeHit { get; private set; }
         public CombatHealth LastMeleeTarget { get; private set; }
+        // 움직이는 도끼날은 여러 프레임을 검사하되 한 타격당 같은 적을 한 번만 맞힙니다.
+        internal void BeginSweptMelee()
+        { LastMeleeHit = false; LastMeleeTarget = null; meleeDamaged.Clear(); }
+        internal void ApplySweptMelee(InventoryWeapon weapon, Vector3 origin, Vector3 a, Vector3 b, float radius, float power)
+            => DamageSegment(weapon, origin, a, b, radius, power);
         public void NotifyRelicAttack()=>Attacked?.Invoke();
         public void ApplyVisibleMelee(InventoryWeapon equipped,Vector3 origin,LineRenderer shape,bool sweep,float damageScale,LineRenderer impact=null)
         {
@@ -86,7 +91,7 @@ namespace DogLife
                 bool finisher=attackCombo&&attackCombo.MeleeFinisher;
                 float relicBonus=relics?relics.DamageMultiplier(equipped.weaponCategory,equipped.weaponForm==InventoryWeapon.WeaponForm.Synthesized,finisher,DarkFactor):1f;
                 // 일반형·합성형 모두 공통 적중 효과를 한 번만 재생합니다.
-                if(CombatFeedback.DealDamage(target,equipped.damage*power*(attackCombo?attackCombo.MeleeFinishBonus*attackCombo.KarmaDamageMultiplier:1)*relicBonus,point,point-origin,feedbackPower,transform,tint,emphasized:finisher,numberGroup:attackCombo?attackCombo.DamageNumberGroup:0,hitSlow:!attackCombo||attackCombo.AllowsMeleeHitSlow,lightMeleeHit:attackCombo&&attackCombo.LightMeleeHitSlow))
+                if(CombatFeedback.DealDamage(target,equipped.damage*power*(attackCombo?attackCombo.MeleeFinishBonus*attackCombo.KarmaDamageMultiplier:1)*relicBonus,point,point-origin,feedbackPower,transform,tint,emphasized:finisher,numberGroup:attackCombo?attackCombo.DamageNumberGroup:0,hitSlow:!attackCombo||attackCombo.AllowsMeleeHitSlow,lightMeleeHit:attackCombo&&attackCombo.LightMeleeHitSlow,weapon:equipped))
                 {
                     LastMeleeHit=true;LastMeleeTarget=target;
                     // 유효한 근접 명중만 경직과 보스 무력화에 기여합니다.
@@ -103,7 +108,13 @@ namespace DogLife
         [SerializeField] ValleyWhirlwindPreview whirlwindPreview;
         [SerializeField] ValleyBarkAnimationPreview barkSkill;
         [SerializeField] ValleyFurySkill furySkill;
-        internal bool BarkCasting => barkSkill && barkSkill.IsCasting;
+        [SerializeField] ValleyBambooCageSkill bambooCageSkill;
+        [SerializeField] ValleyBambooShove bambooShove;
+        [SerializeField] ValleyAxeHook axeHook;
+        internal bool BambooShoving => bambooShove && bambooShove.IsBusy;
+        // 소환 예고 동안만 기본 공격을 막고, 소환체가 달리기 시작하면 다시 공격할 수 있습니다.
+        internal bool SkillCasting => (barkSkill && barkSkill.IsCasting) || BambooShoving || (axeHook && axeHook.IsCasting)
+            || (splitBlades && splitBlades.IsPreparing);
         ValleyPotionUse potionUse;
         BasicWeaponCombat attackCombo;
         PlayerInventory inventory;
@@ -140,13 +151,19 @@ namespace DogLife
             {if(attackCombo&&attackCombo.IsCharging){var net=ValleyNetworkRules.Actor(this);if(net)net.Request(ValleyNetworkActor.Command.Cancel);attackCombo.Cancel();}return;}
             if (!attackCombo) attackCombo = GetComponent<BasicWeaponCombat>();
             RefreshAimDirection();
+            // 씬의 임시 Q 포획 입력을 먼저 소비해 소환·기본 공격과 겹치지 않게 합니다.
+            if (axeHook && axeHook.HandleInput()) return;
+            // 밀치기 준비/회수 중에는 기본 공격과 다른 스킬 입력을 겹치지 않습니다.
+            if (bambooShove && bambooShove.HandleInput()) return;
+            // 대나무 배치 중 확정·취소 클릭과 Q는 다른 스킬이나 기본 공격에 전달하지 않습니다.
+            if (bambooCageSkill && bambooCageSkill.HandleInput()) return;
             // 분풀이는 몸의 이동과 후속 공격을 잠그지 않는 장착형 강화 스킬입니다.
             if (furySkill && furySkill.HandleInput()) return;
             // 로비에서 선택한 짖음 키를 먼저 처리하고 시전 중에는 기본 공격을 잠급니다.
             if (barkSkill && barkSkill.HandleInput()) return;
             // 물약을 들고 있을 때 좌클릭은 마시기만 처리하고 무기 공격을 함께 내보내지 않습니다.
             if (potionUse && potionUse.IsHolding) return;
-            // 휠윈드 승인 대기·회전 중에는 같은 검으로 기본 공격이나 분열검을 겹쳐 쓰지 않습니다.
+            // 휠윈드 승인 대기·회전 중에는 기본 공격이나 소환 박치기를 겹쳐 쓰지 않습니다.
             if (whirlwindPreview && whirlwindPreview.HandleInput()) return;
             if (splitBlades && splitBlades.HandleInput()) return;
             if (attackCombo && attackCombo.Ready && Input.GetMouseButtonDown(0)) attackCombo.PressAttack();

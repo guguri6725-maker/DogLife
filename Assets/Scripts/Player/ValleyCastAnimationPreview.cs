@@ -21,10 +21,10 @@ namespace DogLife
             TryPreview();
         }
 
-        public bool CanStartSkill()
+        public bool CanStartSkill(bool allowAirborne = false)
         {
             // 스킬 사용 조건과 제자리 예고 자세 조건을 분리해 이동·대시 중 입력도 받습니다.
-            if (!CanStartState() || !motor.readInput || !ValleyNetworkRules.Local(this) || Time.timeScale <= 0
+            if (!CanStartState(allowAirborne) || !motor.readInput || !ValleyNetworkRules.Local(this) || Time.timeScale <= 0
                 || ValleyInventory.BlocksInput || ValleyItemPickup.BlocksAttackFor(this)
                 || SkillWindow.BlocksGameplayInput || GameSettingsWindow.BlocksGameplayInput
                 || EconomyWindow.BlocksInput || StoryBook.BlocksInput || BossCinematicUI.Hidden
@@ -33,9 +33,10 @@ namespace DogLife
         }
 
         // 방장의 원격 플레이어 검증은 로컬 메뉴·입력 활성 상태와 분리합니다.
-        internal bool CanStartState() => bodyAnimation && bodyAnimation.isActiveAndEnabled && motor && health
-            && !health.Dead && motor.isActiveAndEnabled && motor.UsesValleyControls && !bodyAnimation.IsBarking
-            && (motor.Grounded || motor.IsDashing) && !motor.Crouching && !motor.IsKnockedBack && !motor.IsMantling
+        internal bool CanStartState(bool allowAirborne = false) => bodyAnimation && bodyAnimation.isActiveAndEnabled && motor && health
+            && !health.Dead && motor.isActiveAndEnabled && motor.UsesValleyControls && !bodyAnimation.IsBarking && !bodyAnimation.IsBambooShoving
+            && !bodyAnimation.IsAxeHookCasting
+            && (allowAirborne || motor.Grounded || motor.IsDashing) && !motor.Crouching && !motor.IsKnockedBack && !motor.IsMantling
             && (!combat || !combat.IsAttacking) && (!potionUse || !potionUse.IsDrinking);
 
         public bool TryPreview()

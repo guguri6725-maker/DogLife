@@ -1,0 +1,94 @@
+{
+  "basic": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "steps": [
+          {
+            "age": 0.1,
+            "bursts": 1
+          },
+          {
+            "age": 0.22,
+            "bursts": 2
+          },
+          {
+            "age": 0.35,
+            "bursts": 3
+          },
+          {
+            "age": 0.52,
+            "bursts": 4
+          }
+        ],
+        "grainCount": 43,
+        "originalShader": true,
+        "particleStateBeforeSimulate": [
+          {
+            "name": "Impact Flash",
+            "playing": true,
+            "stopped": false,
+            "particles": 1
+          },
+          {
+            "name": "Impact Sparks",
+            "playing": true,
+            "stopped": false,
+            "particles": 8
+          },
+          {
+            "name": "Impact Cloud",
+            "playing": true,
+            "stopped": false,
+            "particles": 2
+          },
+          {
+            "name": "Impact Fire Plumes",
+            "playing": true,
+            "stopped": false,
+            "particles": 5
+          },
+          {
+            "name": "Impact Embers",
+            "playing": true,
+            "stopped": false,
+            "particles": 4
+          }
+        ],
+        "paused": true
+      },
+      "compiler": "codedom"
+    }
+  },
+  "effects": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "enhancementExpired": {
+          "before": 1,
+          "after": 1,
+          "pathUnchanged": true
+        },
+        "ordinarySwingBursts": 0,
+        "whirlwindStarted": true,
+        "whirlwindPathBursts": 0,
+        "hitExplosion": {
+          "size": 0.62,
+          "particles": 48
+        },
+        "activeBuff": 8
+      },
+      "compiler": "codedom"
+    }
+  },
+  "campaign": {
+    "scene": "PracticeTutorial",
+    "attackStarted": true,
+    "enhancementComponents": 0,
+    "pathBursts": 0,
+    "errors": 0
+  },
+  "scope": "Enhanced basic sword swings only; original slash appearance restored; whirlwind path bursts removed; existing impact blast retained."
+}

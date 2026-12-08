@@ -21,6 +21,8 @@ namespace DogLife
         public ValleyInventoryItem[] cards, weaponSlots;
         public ValleyInventoryItem[] potionSlots;
         public Texture2D itemAtlas;
+        // SpringValley 전용 그림이며 원본 DogLife 무기 데이터는 바꾸지 않습니다.
+        public Sprite axeIcon;
         public Text healthText, damageText, speedText, capacityText, tooltip;
         public CanvasGroup tooltipGroup;
         public Camera previewCamera;
@@ -134,7 +136,8 @@ namespace DogLife
                 // 검도 활처럼 2×4칸을 사용하며 아이콘은 기존 비율로 가운데 표시합니다.
                 case InventoryWeapon.WeaponCategory.Sword: return new Vector2Int(2, 4);
                 case InventoryWeapon.WeaponCategory.Bow: return new Vector2Int(2, 4);
-                case InventoryWeapon.WeaponCategory.Axe: return new Vector2Int(2, 3);
+                // 거대 도끼는 넓은 날과 긴 자루에 맞춰 가방·창고·시체에서 3×5칸을 사용합니다.
+                case InventoryWeapon.WeaponCategory.Axe: return new Vector2Int(3, 5);
                 case InventoryWeapon.WeaponCategory.Boomerang: return new Vector2Int(2, 2);
                 case InventoryWeapon.WeaponCategory.Dagger: return new Vector2Int(1, 2);
                 default: return new Vector2Int(1, 3);
@@ -385,10 +388,10 @@ namespace DogLife
         {
             bool potion = IsPotion(id);
             var item = potion ? null : WarehouseEntry(id)?.weapon ?? inventory.FindInstance(id);
-            PaintItemIcon(icon, item, potion, itemAtlas, available);
+            PaintItemIcon(icon, item, potion, itemAtlas, available, axeIcon);
         }
         // 일반 가방과 시체 가방이 같은 아틀라스 크롭·비율을 사용합니다.
-        public static void PaintItemIcon(RawImage icon, InventoryWeapon item, bool potion, Texture2D itemAtlas, Vector2 available)
+        public static void PaintItemIcon(RawImage icon, InventoryWeapon item, bool potion, Texture2D itemAtlas, Vector2 available, Sprite axeIcon = null)
         {
             if (!icon) return;
             icon.enabled = potion || item;
@@ -404,7 +407,7 @@ namespace DogLife
             }
             else
             {
-                var sprite = item.icon;
+                var sprite = item.weaponCategory == InventoryWeapon.WeaponCategory.Axe && axeIcon ? axeIcon : item.icon;
                 if (!sprite) { icon.enabled = false; return; }
                 icon.texture = sprite.texture; var r = sprite.rect;
                 crop = new Rect(r.x / sprite.texture.width, r.y / sprite.texture.height, r.width / sprite.texture.width, r.height / sprite.texture.height);

@@ -14,12 +14,14 @@ namespace DogLife
         MeshRenderer ribbon;
         Mesh mesh;
         PlayerSpiritVisual owner;
+        ValleySwordEnhancement enhancement;
         ParticleSystem sparks;
         Vector3[] points;
         float[] hitRadii;
         Color coral, glint;
         float width, initialAlpha;
         int step, emitted, grainCount;
+        int sweepBurstsEmitted;
         bool guided;
         bool groundPulseEmitted;
         internal const float EntryU = .115f;
@@ -35,6 +37,7 @@ namespace DogLife
             go.transform.SetParent(arc.transform, false);
             var fx = go.AddComponent<SpiritSwordRibbon>();
             fx.owner = spirit;
+            fx.enhancement = spirit.GetComponent<ValleySwordEnhancement>();
             fx.properties = new MaterialPropertyBlock();
             fx.sparks = sparks;
             fx.hit = arc;
@@ -129,9 +132,22 @@ namespace DogLife
             // Give the flying blade time to traverse that edge before the original wake fades.
             if (guided) age = age < .55f ? age * (.29f / .55f) : Mathf.Lerp(.29f, 1f, (age - .55f) / .45f);
             properties.SetVector(Sweep, new Vector4(0f, step * 1.73f, step == 2 ? 1f : 0f, age));
+            float enhanced = enhancement ? enhancement.VisualStrength : 0;
             ribbon.SetPropertyBlock(properties);
             float head = .18f + 1.07f * Mathf.SmoothStep(0f, 1f, age / .29f);
             bladeU = Mathf.Clamp01(EntryU + (head - .18f));
+            // 실제 칼끝이 통과한 경로에만 작은 폭발을 순서대로 남깁니다. 추가 피해는 없습니다.
+            int burstCount = step == 2 ? 6 : 4;
+            while (sweepBurstsEmitted < burstCount)
+            {
+                float u = Mathf.Lerp(.17f, .94f, sweepBurstsEmitted / (float)(burstCount - 1));
+                if (bladeU < u) break;
+                float sample = u * (points.Length - 1);
+                int i = Mathf.Min((int)sample, points.Length - 2);
+                if (enhanced > 0)
+                    ValleySwordImpactVfx.SpawnSweep(Vector3.Lerp(points[i], points[i + 1], sample - i));
+                sweepBurstsEmitted++;
+            }
             // 막타 검 끝이 내려오는 시점에 한 번만 바닥 파동을 방출합니다.
             if (guided && step == 2 && !groundPulseEmitted && bladeU >= .92f)
             {

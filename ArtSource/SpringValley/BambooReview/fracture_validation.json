@@ -1,0 +1,50 @@
+{
+  "scope": "SpringValley solo Q bamboo cage fracture polish",
+  "authoring": "Native Unity Hierarchy/Inspector: 16 kinematic Rigidbody components and disabled CapsuleColliders on the existing Break Top transforms; arrays wired on the prefab",
+  "behavior": {
+    "lifetimeSeconds": 2.4,
+    "fadeSeconds": 0.55,
+    "timing": "Impact-side ripple, slight recoil, then individual 0.12–0.18 second hinged bends before physical release",
+    "physics": "Explicit world-pose handoff; gravity, ground contact, friction, and varied angular velocity",
+    "debrisLayer": "Ignore Raycast (2)",
+    "excludeLayers": -261,
+    "gameplay": "Obstacle colliders disable immediately; debris contacts Ground and other debris only"
+  },
+  "verified": {
+    "standingObstacleColliders": 16,
+    "standingDebrisColliders": 0,
+    "previewEnabledColliders": 0,
+    "lethalDamageBreaks": true,
+    "wallCollidersImmediatelyAfterBreak": 0,
+    "airborneDynamicBodies": 16,
+    "airborneYRange": [
+      15.72575,
+      16.4221859
+    ],
+    "landingAtAbout1_6Seconds": {
+      "minY": 14.7599945,
+      "maxY": 15.0712852,
+      "maxSpeed": 1.07523942,
+      "settled": 14,
+      "layers": [
+        2
+      ],
+      "fragmentCount": 16
+    },
+    "replacementThroughDebris": true,
+    "automaticReplacementBreak": true,
+    "nonLethalHealth": 20,
+    "nonLethalKeepsCage": true,
+    "orphanFragmentsAfterLifetime": 0,
+    "remainingCagesAfterReplacement": 1,
+    "prefabAndScenePreviewReferences": 16
+  },
+  "images": [
+    "fracture_physics_airborne_1.png",
+    "fracture_physics_landing_final.png"
+  ],
+  "limitations": [
+    "Solo prototype only; no network loadout changes",
+    "Existing character material-block exceptions appeared during play-mode transitions, unrelated to the bamboo paths; checked again in a fresh play session"
+  ]
+}

@@ -76,11 +76,11 @@ namespace DogLife
         int commandsThisSecond;
         bool died;
         Vector3 receivedPosition;
-        public void ReportImpact(Vector3 point,Vector3 direction,float power,Color tint,int attacker, float damage, bool emphasized, int group, bool cameraFeedback)
-        { if(Object&&Object.IsValid&&HasStateAuthority)RPC_Impact(point,direction,power,tint,attacker,damage,emphasized,group,cameraFeedback); }
+        public void ReportImpact(Vector3 point,Vector3 direction,float power,Color tint,int attacker, float damage, bool emphasized, int group, bool cameraFeedback,bool contactVfx=true,bool enhancedSword=false,bool axeImpact=false)
+        { if(Object&&Object.IsValid&&HasStateAuthority)RPC_Impact(point,direction,power,tint,attacker,damage,emphasized,group,cameraFeedback,contactVfx,enhancedSword,axeImpact); }
         [Rpc(RpcSources.StateAuthority,RpcTargets.All)]
-        void RPC_Impact(Vector3 point,Vector3 direction,float power,Color tint,int attacker, float damage, bool emphasized, int group, bool cameraFeedback)
-        { ValleyNetworkImpact.Replay(point,direction,power,tint,attacker,Health,damage,emphasized,group,cameraFeedback); }
+        void RPC_Impact(Vector3 point,Vector3 direction,float power,Color tint,int attacker, float damage, bool emphasized, int group, bool cameraFeedback,bool contactVfx,bool enhancedSword,bool axeImpact)
+        { ValleyNetworkImpact.Replay(point,direction,power,tint,attacker,Health,damage,emphasized,group,cameraFeedback,contactVfx,enhancedSword,axeImpact); }
         public override void Spawned()
         {
             Players.Add(this);
@@ -132,7 +132,7 @@ namespace DogLife
             if (IsLocal && ValleyFusionRoomService.Instance) ValleyFusionRoomService.Instance.BeginLocalLoadout(this);
         }
         public override void Despawned(NetworkRunner runner, bool hasState)
-        { Players.Remove(this); if (Local == this) Local = null; }
+        { CleanupAxeHook(); CleanupBamboo(); Players.Remove(this); if (Local == this) Local = null; }
         void OnDestroy() { Players.Remove(this); if (Local == this) Local = null; }
         public bool Request(Command command, string id = "", string second = "", int x = 0, int y = 0)
         {
@@ -145,6 +145,8 @@ namespace DogLife
         void RPC_Command(Command command, string id, string second, int x, int y)
         {
             if (!LoadoutReady || ReturningToLobby || Health.Dead || id.Length > 64 || second.Length > 64) return;
+            // 포획 중에는 무기 교체·일반 공격·소지품 변경이 시전 결과를 덮어쓰지 않습니다.
+            if (AxeHookBlocksAction) return;
             if (Time.unscaledTime - lastCommandAt >= 1) { lastCommandAt = Time.unscaledTime; commandsThisSecond = 0; }
             if (++commandsThisSecond > 60) return;
             Applying = true;
@@ -152,12 +154,12 @@ namespace DogLife
             {
                 switch (command)
                 {
-                    case Command.Press: if (WhirlwindStartTick == 0 && combat.CanPressAttack && !potion.IsHolding) { combat.PressAttack(); RPC_Presentation(command, x); } break;
+                    case Command.Press: if (!BambooBlocksAction && WhirlwindStartTick == 0 && combat.CanPressAttack && !potion.IsHolding) { combat.PressAttack(); RPC_Presentation(command, x); } break;
                     case Command.Release: combat.ReleaseAttack(); RPC_Presentation(command, x); break;
                     case Command.Cancel: combat.Cancel(); RPC_Presentation(command, x); break;
                     case Command.Weapon: if (Inventory.SelectSlot(x)) { potion.Deselect(); RPC_Presentation(Command.Deselect, 0); } break;
                     case Command.Potion: if (potion.SelectSlot(x)) RPC_Presentation(command, x); break;
-                    case Command.Drink: if (potion.TryDrink()) RPC_Presentation(command, x); break;
+                    case Command.Drink: if (!BambooBlocksAction && potion.TryDrink()) RPC_Presentation(command, x); break;
                     case Command.Deselect: potion.Deselect(); RPC_Presentation(command, x); break;
                     case Command.BossTravel:
                         var shortcut=FindFirstObjectByType<GuardianBossShortcut>();
@@ -196,7 +198,8 @@ namespace DogLife
         {
             if (!LoadoutReady || ReturningToLobby || Health.Dead || !Finite(position) || !Finite(aim) || !Finite(aimForward) || !Finite(facing) || !Finite(velocity)) return;
             float now = Time.unscaledTime, elapsed = Mathf.Clamp(now - lastMoveAt, .01f, .35f);
-            if (BarkStartTick != 0 && BarkSkill && BarkSkill.CanContinue)
+            // 승인된 끌어오기·밀치기는 제자리 시전보다 우선하므로 보정으로 되돌리지 않습니다.
+            if (!BambooPushed && ((BarkStartTick != 0 && BarkSkill && BarkSkill.CanContinue) || AxeHookBlocksAction))
             {
                 // 시전 승인 직전 전송된 이동 패킷도 발을 고정한 자세를 밀어내지 못합니다.
                 var fixedPosition = new Vector3(Position.x, position.y, Position.z);
@@ -351,6 +354,14 @@ namespace DogLife
         [Networked] int BarkReleaseTick { get; set; }
         [Networked] TickTimer BarkCooldown { get; set; }
         [Networked] ValleyBarkStatus BarkStatus { get; set; }
+        [Networked] TickTimer SwordEnhancementEnds { get; set; }
+        internal float SwordEnhancementRemaining => Health && !Health.Dead && !ReturningToLobby
+            ? SwordEnhancementEnds.RemainingTime(Runner) ?? 0 : 0;
+        internal void GrantSwordEnhancement(float seconds)
+        {
+            // 방장이 만료 틱을 한 번 확정하고 모든 화면이 같은 잔량으로 오라를 표시합니다.
+            if (HasStateAuthority) SwordEnhancementEnds = TickTimer.CreateFromSeconds(Runner, seconds);
+        }
         int presentedBarkTick, presentedBarkRelease, resolvedBarkTick;
         ValleyBarkAnimationPreview bark;
         ValleyBarkSlow barkSlow;
@@ -365,8 +376,8 @@ namespace DogLife
         {
             if (BarkStartTick != 0) return;
             if (!Ready || ReturningToLobby || Health.Dead || ActiveSkills.At(slot) != ValleyActiveSkill.DefiantBark
-                || !BarkCooldown.ExpiredOrNotRunning(Runner) || WhirlwindStartTick != 0 || SplitStartTick != 0
-                || searchTarget || !BarkSkill || !BarkSkill.CanBegin() || !BarkSkill.Begin(0))
+                || !BarkCooldown.ExpiredOrNotRunning(Runner) || WhirlwindStartTick != 0 || SplitBlocksAction
+                || BambooBlocksAction || searchTarget || !BarkSkill || !BarkSkill.CanBegin() || !BarkSkill.Begin(0))
             { RPC_RejectBark(); return; }
             BarkStartTick = Runner.Tick.Raw + 1;
             presentedBarkTick = BarkStartTick;
@@ -418,6 +429,7 @@ namespace DogLife
             if (!barkSlow) barkSlow = motor.GetComponent<ValleyBarkSlow>();
             if (HasStateAuthority)
             {
+                if (Health.Dead || ReturningToLobby) SwordEnhancementEnds = TickTimer.None;
                 BarkStatus = new ValleyBarkStatus {
                     SampleTick = Runner.Tick.Raw,
                     Amount = barkShield ? barkShield.Amount : 0, Capacity = barkShield ? barkShield.Capacity : 0,
@@ -455,7 +467,7 @@ namespace DogLife
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
         void RPC_StartFury(int slot)
         {
-            if (!Ready || ReturningToLobby || Health.Dead || searchTarget
+            if (!Ready || ReturningToLobby || Health.Dead || BambooBlocksAction || searchTarget
                 || ActiveSkills.At(slot) != ValleyActiveSkill.Fury || !FurySkill || !FurySkill.CanBegin())
             { RPC_RejectFury(); return; }
             FurySkill.BeginAuthority();

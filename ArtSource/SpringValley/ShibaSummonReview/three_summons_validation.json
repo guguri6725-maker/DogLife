@@ -1,0 +1,42 @@
+{
+  "change": "Three summoned Shibas; manual second skill key or primary click launches the ready dogs",
+  "originalTimingSource": "HEAD ValleySplitBlades: splitInterval=1, ShotInterval=.2; ValleyPlayer serialized splitInterval=1",
+  "timing": {
+    "capacity": 3,
+    "generationIntervalSeconds": 1,
+    "shotIntervalSeconds": 0.2,
+    "firstShotDelaySeconds": 0,
+    "firstFormationSettleSeconds": 0.24,
+    "nextFormationStartFraction": 0.26
+  },
+  "soloEditorChecks": {
+    "readyCountsAtSeconds": { "0": 1, "0.99": 1, "1": 2, "1.99": 2, "2": 3, "30": 3 },
+    "automaticReleaseAfter30Seconds": false,
+    "launchCountsAtSecondsAfterRelease": { "0": 1, "0.19": 1, "0.2": 2, "0.39": 2, "0.4": 3 },
+    "skillKeyRepressFiredOne": true,
+    "primaryClickFiredTwoAndThree": true,
+    "duplicateFireRejected": true,
+    "basicAttackTriggeredByFireClick": false,
+    "cooldownDuringCharge": 0,
+    "cooldownAfterFire": 10,
+    "threeCollisionHealth": [100, 76, 76],
+    "acceptedHits": 3,
+    "observerAppliedDamage": false,
+    "observerWaitedForHostAndCleaned": true
+  },
+  "photonHostEditorChecks": {
+    "ready": true,
+    "heldElapsedSeconds": 15.703125,
+    "heldCount": 3,
+    "releasedBeforeInput": false,
+    "mouseClickConsumed": true,
+    "replicatedShotCount": 3,
+    "finishedStartTick": 0,
+    "remainingVisuals": 0,
+    "consoleErrors": 0
+  },
+  "limitations": [
+    "No separate second-client process; observer reconciliation exercised directly in the Editor.",
+    "Photon host was paused for inspection; its finish timestamps include resume catch-up."
+  ]
+}

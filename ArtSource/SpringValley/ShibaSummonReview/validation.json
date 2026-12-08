@@ -1,0 +1,50 @@
+{
+  "implementation": "Summoned Shiba headbutt replaces saved SplitBlades skill ID 1",
+  "settings": {
+    "anticipation": 0.7,
+    "speed": 12.5,
+    "range": 5,
+    "damage": 8,
+    "knockback": 1.5,
+    "cooldown": 10
+  },
+  "soloHit": "{ before = 100, windup = 100, after = 92, repeated = 92, hit = 1, finish = 0.98, position = (295.40, 14.60, 23.82), pushed = True }",
+  "wall": "{ before = 92, after = 92, hit = 0, finish = 1.2, position = (295.40, 14.53, 22.65) }",
+  "cooldown": {
+    "started": true,
+    "active": false,
+    "cooldown": 9.999998,
+    "recast": false
+  },
+  "hostStart": "{ started = True, active = True, cooldown = 10, tick = 2473, endAge = -1, origin = (297.24, 14.24, 18.62), doubleCast = False, skin = True, slot = SplitBlades }",
+  "hostEnd": {
+    "tick": 0,
+    "endAge": 2,
+    "impact": false,
+    "endPoint": "(296.89, 14.59, 23.61)",
+    "active": false,
+    "visuals": 0
+  },
+  "observerLogic": {
+    "before": 100,
+    "after": 100,
+    "waitedForHost": true,
+    "correctedPoint": "(295.40, 14.60, 23.20)",
+    "endAge": 0.92,
+    "impact": true
+  },
+  "campaign": {
+    "scene": "Assets/Scenes/Title.unity",
+    "errors": 0,
+    "splitComponents": 0
+  },
+  "savePreserved": {
+    "profileInventoryId": "79777284abab4990aba8cce5fd46a63f",
+    "q": 1,
+    "e": 2
+  },
+  "limitations": [
+    "No separate second-client session. Observer end reconciliation exercised directly in Editor.",
+    "Paused-editor stepped times are QA sample times; host end age includes resume catch-up."
+  ]
+}
