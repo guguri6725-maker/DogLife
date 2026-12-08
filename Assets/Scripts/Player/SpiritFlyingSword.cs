@@ -16,6 +16,18 @@ namespace DogLife
         bool targetSecond, tracing, releasing;
         float reach, arrivalTime, flightStarted, flightDuration, visibility;
         float chargeGrains;
+        bool heavyControlled;
+        internal Vector3 HeavyTip => transform.TransformPoint(tipLocal);
+        internal Vector3 HeavyMiddle => transform.TransformPoint(middleLocal);
+        internal void BeginHeavyPose() { heavyControlled = true; trail = null; tracing = releasing = false; }
+        internal void PoseHeavy(Vector3 tip, Quaternion rotation)
+        {
+            // 실제 칼끝을 궤적에 맞춰 고정하므로 모델 크기와 판정이 따로 놀지 않습니다.
+            transform.SetPositionAndRotation(tip - rotation * Vector3.Scale(transform.lossyScale, tipLocal), rotation);
+        }
+        internal Vector3 HeavyRootOffset(Quaternion rotation)
+            => rotation * Vector3.Scale(transform.lossyScale, -tipLocal);
+        internal void EndHeavyPose() { if (!heavyControlled) return; heavyControlled = false; Release(); }
 
         void Awake()
         {
@@ -130,6 +142,7 @@ namespace DogLife
 
         internal void Stow()
         {
+            heavyControlled = false;
             trail = null;
             tracing = false;
             releasing = false;
@@ -140,6 +153,7 @@ namespace DogLife
         void LateUpdate()
         {
             if (!owner || !owner.isActiveAndEnabled) { Stow(); return; }
+            if (heavyControlled) return;
             // 공격 종료 뒤에는 작아져 사라지지 않고 원래 대기 위치로 돌아옵니다.
             visibility = Mathf.MoveTowards(visibility, 1f, Time.deltaTime * 14f);
             float size = targetStage < 0 && !tracing ? owner.RestingSwordSize : 1;

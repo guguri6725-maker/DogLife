@@ -38,9 +38,8 @@ namespace DogLife
             string time = (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
             if (status)
             {
-                // 보스 체력바가 나타날 때만 그 아래로 이동해 이름과 겹치지 않습니다.
+                // 진행 안내는 미니맵 아래 프리팹 배치를 유지하고, 위험 경고만 보스 체력바를 피합니다.
                 float y = hud.bossGroup && hud.bossGroup.alpha > .01f ? -140 : -64;
-                status.rectTransform.anchoredPosition = new Vector2(0, y);
                 if (warning) warning.rectTransform.anchoredPosition = new Vector2(0, y - 36);
                 if (direction) direction.rectTransform.anchoredPosition = new Vector2(-238, y - 36);
                 status.text = !zone.ClockReady ? "플레이어 준비 중" : zone.Elapsed < 0 ? "전투 준비  " + time

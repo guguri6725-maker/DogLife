@@ -117,6 +117,24 @@ namespace DogLife
             }
             return true;
         }
+        bool HeavyLungePathClear(Vector3 direction, float distance)
+        {
+            // 지면에 닿아 있는 캡슐의 0거리 충돌을 벽으로 오인하지 않도록 발끝만 살짝 띄워 검사합니다.
+            var bounds = capsule.bounds;
+            float radius = Mathf.Max(.05f, Mathf.Min(bounds.extents.x, bounds.extents.z) - .025f);
+            float half = Mathf.Max(0, bounds.extents.y - radius - .06f);
+            var centre = bounds.center + Vector3.up * .035f;
+            foreach (var hit in Physics.CapsuleCastAll(centre + Vector3.up * half, centre - Vector3.up * half,
+                radius, direction, distance + .04f, ~0, QueryTriggerInteraction.Collide))
+            {
+                var col = hit.collider;
+                if (!col || col.attachedRigidbody == body || col.transform.IsChildOf(transform)) continue;
+                if (col.isTrigger && !col.GetComponent<MonsterHurtbox>()) continue;
+                if (hit.normal.y > GroundNormalY && IsGroundCollider(col)) continue;
+                return false;
+            }
+            return true;
+        }
         bool ApproachSupported(Vector3 direction,float distance)
         {
             var bounds=capsule.bounds;var side=Vector3.Cross(Vector3.up,direction)*Mathf.Min(bounds.extents.x,bounds.extents.z)*.6f;

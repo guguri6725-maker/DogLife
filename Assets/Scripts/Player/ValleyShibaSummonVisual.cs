@@ -11,9 +11,13 @@ namespace DogLife
         public ParticleSystem dust, motes;
         public ParticleSystem impactFlash, impactSparks, impactCloud, impactHalo, impactEmbers;
         public LineRenderer impactRing;
+        [Header("공중 발밑 빛길 (프리팹에서 연결)")]
+        public LineRenderer skyPath;
+        public TrailRenderer skyWake;
         readonly Matrix4x4[] skin = new Matrix4x4[29];
         static readonly int[,] Legs = { {9,10,11,12}, {14,15,16,17}, {21,22,23,24}, {25,26,27,28} };
         MaterialPropertyBlock properties;
+        MaterialPropertyBlock pathProperties;
         Color[] motion;
         Color color;
         float lastDust;
@@ -21,6 +25,12 @@ namespace DogLife
         public void Configure(Color tint)
         {
             color = tint; properties = new MaterialPropertyBlock();
+            // 털의 색상을 밝힌 빛길을 사용해 어두운 털도 같은 계열의 색으로 보이게 합니다.
+            var hue = tint / Mathf.Max(.35f, Mathf.Max(tint.r, Mathf.Max(tint.g, tint.b)));
+            var pathColor = Color.Lerp(hue, new Color(.90f, .84f, .69f), .40f); pathColor.a = .62f;
+            pathProperties = new MaterialPropertyBlock();
+            pathProperties.SetColor("_Color", pathColor);
+            if (skyWake) { skyWake.emitting = false; skyWake.Clear(); skyWake.SetPropertyBlock(pathProperties); }
             if (skeleton && skeleton.motion && skeleton.motion.isReadable) motion = skeleton.motion.GetPixels();
             properties.SetVector("_CoatTint", new Vector4(tint.r, tint.g, tint.b, 1));
             if (impactRing) impactRing.enabled = false;
@@ -36,6 +46,7 @@ namespace DogLife
         public void TakeOff(bool airborne = false)
         {
             Emit(airborne ? motes : dust, transform.position + Vector3.up * .08f, -transform.forward, airborne ? 7 : 10, airborne);
+            if (skyWake) { skyWake.Clear(); skyWake.emitting = true; }
             lastDust = Time.time;
         }
         public void Land()
@@ -47,6 +58,7 @@ namespace DogLife
         }
         public void Finish(bool hit, Vector3 point)
         {
+            if (skyWake) skyWake.emitting = false;
             // 표면 안에 섬광이 묻히지 않도록 달려온 방향으로 조금 당깁니다.
             var contact = point - transform.forward * .28f;
             Emit(motes, hit ? contact : transform.position + Vector3.up * .65f,
@@ -86,6 +98,7 @@ namespace DogLife
         }
         public void Present(float age, float anticipation, float finishAge, bool impact, float airborne = 0, float landing = 0)
         {
+            DrawSkyPath(age, anticipation, finishAge);
             if (!body || motion == null || properties == null) return;
             float runTime = Mathf.Max(0, (finishAge >= 0 ? finishAge : age) - anticipation);
             float run = Mathf.SmoothStep(0, 1, runTime / .09f) * (1 - airborne);
@@ -125,9 +138,22 @@ namespace DogLife
             body.SetPropertyBlock(properties);
             if (run > .5f && finishAge < 0 && Time.time - lastDust > .07f)
             {
-                Emit(dust, transform.position + Vector3.up * .07f, -transform.forward, 2, false);
+                // 공중 보행에는 흙먼지 대신 같은 털빛 입자를 발밑으로 흩뿌립니다.
+                Emit(motes, transform.position + transform.up * .025f, -transform.forward, 2, true);
                 lastDust = Time.time;
             }
+        }
+        void DrawSkyPath(float age, float anticipation, float finishAge)
+        {
+            if (!skyPath || pathProperties == null) return;
+            float fade = finishAge < 0 ? 1 : 1 - Mathf.Clamp01((age - finishAge) / .3f);
+            float appear = Mathf.SmoothStep(0, 1, age / Mathf.Max(.1f, anticipation * .6f));
+            var foot = transform.position + transform.up * .01f;
+            skyPath.enabled = fade * appear > .001f;
+            skyPath.SetPosition(0, foot - transform.forward * .65f);
+            skyPath.SetPosition(1, foot + transform.forward * .85f);
+            pathProperties.SetFloat("_Visibility", fade * appear);
+            skyPath.SetPropertyBlock(pathProperties);
         }
         void Emit(ParticleSystem particles, Vector3 point, Vector3 direction, int count, bool coloured)
         {

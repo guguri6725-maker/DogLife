@@ -155,7 +155,8 @@ namespace DogLife
                 switch (command)
                 {
                     case Command.Press: if (!BambooBlocksAction && WhirlwindStartTick == 0 && combat.CanPressAttack && !potion.IsHolding) { combat.PressAttack(); RPC_Presentation(command, x); } break;
-                    case Command.Release: combat.ReleaseAttack(); RPC_Presentation(command, x); break;
+                    // 완충 여부는 방장이 결정해 한 프레임에 도착한 입력도 같은 공격으로 재생합니다.
+                    case Command.Release: combat.ReleaseAttack(); RPC_Presentation(command, combat.HeavyReleaseKind); break;
                     case Command.Cancel: combat.Cancel(); RPC_Presentation(command, x); break;
                     case Command.Weapon: if (Inventory.SelectSlot(x)) { potion.Deselect(); RPC_Presentation(Command.Deselect, 0); } break;
                     case Command.Potion: if (potion.SelectSlot(x)) RPC_Presentation(command, x); break;
@@ -184,7 +185,7 @@ namespace DogLife
             try
             {
                 if (command == Command.Press) combat.PressAttack();
-                else if (command == Command.Release) combat.ReleaseAttack();
+                else if (command == Command.Release) combat.ReleaseAttack(slot);
                 else if (command == Command.Cancel) combat.Cancel();
                 else if (command == Command.Potion) potion.SelectSlot(slot);
                 else if (command == Command.Drink) potion.TryDrink();

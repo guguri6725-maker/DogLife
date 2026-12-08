@@ -170,7 +170,14 @@ namespace DogLife
             if(attackCombo&&Input.GetMouseButtonUp(0))attackCombo.ReleaseAttack();
         }
         void OnDisable() { if (attackCombo) attackCombo.Cancel(); }
-        void OnApplicationFocus(bool focused){if(!focused&&attackCombo&&(attackCombo.IsCharging||attackCombo.RelicChannel))attackCombo.Cancel();}
+        void OnApplicationFocus(bool focused)
+        {
+            if (focused || !ValleyNetworkRules.Local(this) || !attackCombo || !(attackCombo.IsCharging || attackCombo.RelicChannel)) return;
+            // 창 전환으로 놓친 마우스 해제가 방장에게 충전 상태로 남지 않게 취소도 전달합니다.
+            var net = ValleyNetworkRules.Actor(this);
+            if (net) net.Request(ValleyNetworkActor.Command.Cancel);
+            attackCombo.Cancel();
+        }
         internal void RefreshAimDirection()
         {
             if(readInput&&aimCamera)

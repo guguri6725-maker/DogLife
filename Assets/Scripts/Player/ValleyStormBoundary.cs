@@ -16,6 +16,7 @@ namespace DogLife
         MaterialPropertyBlock properties;
         Vector3 lastCenter = Vector3.positiveInfinity;
         float lastRadius = -1;
+        float visibility;
         void Awake()
         {
             if (!surface || !display) return;
@@ -38,7 +39,7 @@ namespace DogLife
             if (!zone || !mesh) return;
             var state = zone.Current;
             display.enabled = zone.ClockReady && zone.Elapsed >= 0;
-            if (!display.enabled) return;
+            if (!display.enabled) { visibility = 0; return; }
             if ((lastCenter - state.center).sqrMagnitude > .0025f || Mathf.Abs(lastRadius - state.radius) > .02f)
             {
                 for (int i = 0; i <= segments; i++)
@@ -51,7 +52,10 @@ namespace DogLife
                 }
                 mesh.vertices = vertices; mesh.RecalculateBounds(); lastCenter = state.center; lastRadius = state.radius;
             }
-            properties.SetFloat("_FlowTime", Time.unscaledTime); properties.SetFloat("_Strength", state.grace ? .35f : 1);
+            // 등장과 유예 종료 때 농도가 튀지 않도록 약 0.6초에 걸쳐 붉은 장막을 드러냅니다.
+            visibility = Mathf.MoveTowards(visibility, state.grace ? .35f : 1, Time.unscaledDeltaTime / .6f);
+            properties.SetFloat("_FlowTime", Time.unscaledTime); properties.SetFloat("_Strength", visibility);
+            properties.SetFloat("_WallHeight", wallHeight);
             display.SetPropertyBlock(properties);
         }
         void OnDestroy() { if (mesh) Destroy(mesh); }

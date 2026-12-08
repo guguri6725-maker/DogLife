@@ -58,7 +58,7 @@ namespace DogLife
         Vector3 direction;
         [SerializeField,Range(0,.15f),Tooltip("실제 타격 직후에만 방향을 고정하는 시간")] private float strikeFacingLock=.045f;
         float facingLockedUntil;
-        public bool LocksFacing=>step>=0&&(Time.time<facingLockedUntil||CombatFeedback.Paused(this));
+        public bool LocksFacing=>heavyRunning || step>=0&&(Time.time<facingLockedUntil||CombatFeedback.Paused(this));
         const string DaggerLayer="Blade Upper Body";
         bool upperBodyAttack;
         [SerializeField] private float bowChargeSeconds=1.2f;
@@ -105,30 +105,31 @@ namespace DogLife
         }
 
         internal bool SpiritBow => spiritBow;
-        public bool IsCharging=>charging;
+        public bool IsCharging=>charging || heavyPending;
+        public bool IsBowCharging=>charging;
         // 활 클립은 옆으로 서는 자세이므로 모델 전체의 방향으로 조준축을 맞춥니다.
         public float VisualYawOffset=>!spiritBow&&move&&move.bowDrawClip&&item&&item.weaponCategory==InventoryWeapon.WeaponCategory.Bow?move.bowVisualYawOffset:0;
         public bool BoomerangInFlight=>activeBoomerang;
         public float ChargeAmount=>charging?Mathf.Clamp01((Time.time-chargeStarted)*AttackSpeed/Mathf.Max(.1f,bowChargeSeconds)):shotCharge;
         public int ComboStep=>step+1;
         // 연속 찌르기는 첫 판정만 슬로를 허용해 이후 연타의 속도를 유지합니다.
-        public bool AllowsMeleeHitSlow=>!item||item.weaponCategory!=InventoryWeapon.WeaponCategory.Spear||step!=2||thrustCount==1;
+        public bool AllowsMeleeHitSlow=>!heavyRunning&&(!item||item.weaponCategory!=InventoryWeapon.WeaponCategory.Spear||step!=2||thrustCount==1);
         public bool LightMeleeHitSlow=>step>=0&&(GuidedAxe || GuidedSword ? !FinishingStep : step<2);
         // 조작 연습에서 실제 콤보 입력 가능 구간을 안내합니다.
         public bool ComboInputWindow=>GuidedAxe || GuidedSword || IsAttacking&&!SingleAttack&&move&&step>=0&&step<move.attacks.Length-1&&Time.time>=ComboLinkTime-ComboBuffer;
         // 3타 완주 보상. 창은 12회 전체에 나눠 적용해 연타 횟수를 유지합니다.
-        public float MeleeFinishBonus=>GuidedAxe?1:FinishingStep&&item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?1.25f:item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?1.35f:1.3f):1;
-        public bool MeleeFinisher=>FinishingStep&&item&&(item.weaponCategory!=InventoryWeapon.WeaponCategory.Spear||thrustCount>=spearFinisherThreshold);
-        public float MeleePoise=>item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Spear&&step==2?(thrustCount>=spearFinisherThreshold?12:2):item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?(FinishingStep?35:16):item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?(step==2?20:5):(FinishingStep?25:10)):0;
-        public bool IsAttacking=>charging||(step>=0&&Time.time<endsAt);
+        public float MeleeFinishBonus=>heavyRunning||GuidedAxe?1:FinishingStep&&item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?1.25f:item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?1.35f:1.3f):1;
+        public bool MeleeFinisher=>heavyRunning ? heavyStrike==1 : FinishingStep&&item&&(item.weaponCategory!=InventoryWeapon.WeaponCategory.Spear||thrustCount>=spearFinisherThreshold);
+        public float MeleePoise=>heavyRunning ? (heavyStrike==1?35:16) : item?(item.weaponCategory==InventoryWeapon.WeaponCategory.Spear&&step==2?(thrustCount>=spearFinisherThreshold?12:2):item.weaponCategory==InventoryWeapon.WeaponCategory.Axe?(FinishingStep?35:16):item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger?(step==2?20:5):(FinishingStep?25:10)):0;
+        public bool IsAttacking=>heavyRunning||heavyPending||charging||(step>=0&&Time.time<endsAt);
         bool UsesUpperBody=>GuidedAxe||item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&(GuidedSword ? !FinishingStep : step<2)));
         bool SingleAttack=>item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang);
-        public bool LocksMovement=>IsAttacking&&!UsesUpperBody&&!RelicChannel;
+        public bool LocksMovement=>heavyRunning || !heavyPending&&IsAttacking&&!UsesUpperBody&&!RelicChannel;
         // 단검·활·부메랑 전체와 검·창 1·2타는 공격 중에도 점프와 앉기를 허용합니다.
-        public bool LocksPosture=>IsAttacking&&!GuidedAxe&&!RelicChannel&&!(item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&step>=0&&(GuidedSword ? !FinishingStep : step<2))));
+        public bool LocksPosture=>heavyRunning || !heavyPending&&IsAttacking&&!GuidedAxe&&!RelicChannel&&!(item&&(item.weaponCategory==InventoryWeapon.WeaponCategory.Dagger||item.weaponCategory==InventoryWeapon.WeaponCategory.Bow||item.weaponCategory==InventoryWeapon.WeaponCategory.Boomerang||((item.weaponCategory==InventoryWeapon.WeaponCategory.Sword||item.weaponCategory==InventoryWeapon.WeaponCategory.Spear)&&step>=0&&(GuidedSword ? !FinishingStep : step<2))));
         // 기본형과 합성형은 같은 무기별 콤보와 애니메이션을 공유합니다.
         public bool Ready=>isActiveAndEnabled&&animator&&inventory&&inventory.EquippedWeapon&&!(potionUse&&potionUse.IsHolding);
-        internal bool CanPressAttack => Ready && !(weapons && weapons.SkillCasting) && (Time.time >= nextBowDrawAt
+        internal bool CanPressAttack => Ready && !heavyRunning && !(weapons && weapons.SkillCasting) && (Time.time >= nextBowDrawAt
             || inventory.EquippedWeapon.weaponCategory != InventoryWeapon.WeaponCategory.Bow);
         void Awake(){inventory=GetComponent<PlayerInventory>();motor=GetComponent<PlayerMotor>();weapons=GetComponent<PlayerWeapons>();potionUse=GetComponent<ValleyPotionUse>();health=GetComponent<CombatHealth>();karma=GetComponent<PlayerKarma>();relics=RelicLoadout.Get(gameObject);relicEffects=GetComponent<RelicCombatEffects>()??gameObject.AddComponent<RelicCombatEffects>();}
         // 시체 조사와 소지품 확인 중에는 직접 호출된 공격 입력도 막습니다.
@@ -136,6 +137,11 @@ namespace DogLife
         public void PressAttack()
         {
             var net = ValleyNetworkRules.Actor(this); if (net && net.Request(ValleyNetworkActor.Command.Press)) return;
+            if (TryPressHeavy()) return;
+            PressBasicAttack();
+        }
+        void PressBasicAttack()
+        {
             if(!CanPressAttack||Interrupted||Whirlwind)return;
             attackHeld=true;
             if(charging)return;
@@ -184,9 +190,12 @@ namespace DogLife
             if(item&&item.weaponCategory==InventoryWeapon.WeaponCategory.Bow){charging=true;chargeStarted=Time.time;shotCharge=0;chargeSound=GameAudio.Play("BowCharge",transform.position,.55f,GameAudio.WeaponPitch(item),follow:transform);}
             if (spiritBow && charging) UpdateChargeVisual();
         }
-        public void ReleaseAttack()
+        public void ReleaseAttack() => ReleaseAttack(-1);
+        internal void ReleaseAttack(int heavyDecision)
         {
             var net = ValleyNetworkRules.Actor(this); if (net && net.Request(ValleyNetworkActor.Command.Release)) return;
+            HeavyReleaseKind = 0;
+            if (ReleaseHeavy(heavyDecision)) return;
             attackHeld=false;
             if(!charging)return;
             if(Interrupted||inventory.EquippedWeapon!=item){Cancel();return;}
@@ -259,6 +268,7 @@ namespace DogLife
         }
         void Update()
         {
+            if (UpdateHeavy()) return;
             if(CombatFeedback.Paused(this))
             {
                 if(step>=0){started+=Time.deltaTime;endsAt+=Time.deltaTime;if(Whirlwind){whirlwindStarts+=Time.deltaTime;whirlwindEnds+=Time.deltaTime;}}
@@ -444,7 +454,7 @@ namespace DogLife
             if(!secondarySoundPlayed&&move.secondaryStrikeTimes!=null&&step<move.secondaryStrikeTimes.Length&&move.secondaryStrikeTimes[step]>0&&AttackElapsed>=Mathf.Max(0,move.secondaryStrikeTimes[step]-lead))
             { secondarySoundPlayed=true;GameAudio.WeaponAttack(item,PresentationStep,transform.position); }
         }
-        public void Cancel() => EndAttack(false);
+        public void Cancel() { CancelHeavy(); EndAttack(false); }
 
         void EndAttack(bool completed)
         {

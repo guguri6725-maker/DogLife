@@ -17506,10 +17506,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1290678533}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 116, y: 116}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &81591569
 MonoBehaviour:
@@ -97705,10 +97705,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 597621514}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 116, y: 116}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &462409481
 MonoBehaviour:
@@ -128069,7 +128069,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -444, y: -16}
+  m_AnchoredPosition: {x: -441, y: -8}
   m_SizeDelta: {x: 116, y: 116}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &597621515
@@ -272792,7 +272792,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 444, y: -16}
+  m_AnchoredPosition: {x: 441, y: -8}
   m_SizeDelta: {x: 116, y: 116}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1290678534
@@ -478487,6 +478487,10 @@ PrefabInstance:
       propertyPath: useSceneAppearance
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6056452033451532459, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6248199715445186006, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
       propertyPath: m_Name
       value: Valley Player Rig
@@ -478591,6 +478595,10 @@ PrefabInstance:
       propertyPath: skill
       value: 
       objectReference: {fileID: 8734326310435264761}
+    - target: {fileID: 8112619462040743299, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 9027741172614312107, guid: 03fb590c2471d814593eb94c5b93ff19, type: 3}
       propertyPath: fury
       value: 

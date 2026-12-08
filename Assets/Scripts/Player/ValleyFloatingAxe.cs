@@ -30,6 +30,7 @@ namespace DogLife
         int enhancementBursts;
         float age, previousCut, releaseAt, groundRise, carryStartAngle;
         const float ChopStart = -46, ChopEnd = 105;
+        const float ChopTrailWidth = 1.36f, ChopHitPadding = .12f;
         bool releasing, groundedImpact, shown;
         readonly Vector3[] trailPoints = new Vector3[28];
 
@@ -128,6 +129,11 @@ namespace DogLife
                     weapons.ApplySweptMelee(weapon, centre, nextLower, nextA, edgeRadius, power);
                     weapons.ApplySweptMelee(weapon, centre, nextM, nextUpper, edgeRadius, power);
                     weapons.ApplySweptMelee(weapon, centre, nextM, nextLower, edgeRadius, power);
+                    // 2타의 주 잔상도 실제 공격 폭입니다. 같은 중심 궤적에 반폭과 작은 명중 여유를 더합니다.
+                    if (stage == 1)
+                        weapons.ApplySweptMelee(weapon, centre, lastPoint, point,
+                            Mathf.Max(edgeRadius, ChopTrailWidth * .5f + ChopHitPadding), power);
+                    lastPoint = point;
                     a = nextA; m = nextM; b = nextB;
                     upper = nextUpper; lower = nextLower;
                 }
@@ -273,6 +279,26 @@ namespace DogLife
         // 포획할 때 머리 중심 대신 실제 날 중간을 상대의 접촉점에 고정합니다.
         internal Vector3 SkillEdgeOffset(Quaternion rotation)
             => rotation * Vector3.Scale(model.lossyScale, edgeLocalMiddle - headLocal);
+        internal void SweepHeavy(PlayerWeapons source, InventoryWeapon item, Vector3 origin,
+            Vector3 from, Quaternion fromRotation, Vector3 to, Quaternion rotation, float power)
+        {
+            // 강공격도 모델의 날·뒷면까지 검사하여 기본공격과 같은 명중 여유를 유지합니다.
+            var a = Edge(to, rotation, edgeLocalA);
+            var b = Edge(to, rotation, edgeLocalB);
+            var m = Edge(to, rotation, edgeLocalMiddle);
+            var upper = Edge(to, rotation, backUpperLocal);
+            var lower = Edge(to, rotation, backLowerLocal);
+            source.ApplySweptMelee(item, origin, Edge(from, fromRotation, edgeLocalA), a, edgeRadius, power);
+            source.ApplySweptMelee(item, origin, Edge(from, fromRotation, edgeLocalB), b, edgeRadius, power);
+            source.ApplySweptMelee(item, origin, Edge(from, fromRotation, edgeLocalMiddle), m, edgeRadius, power);
+            source.ApplySweptMelee(item, origin, a, m, edgeRadius, power);
+            source.ApplySweptMelee(item, origin, m, b, edgeRadius, power);
+            source.ApplySweptMelee(item, origin, b, upper, edgeRadius, power);
+            source.ApplySweptMelee(item, origin, upper, lower, edgeRadius, power);
+            source.ApplySweptMelee(item, origin, lower, a, edgeRadius, power);
+            source.ApplySweptMelee(item, origin, Edge(from, fromRotation, backUpperLocal), upper, edgeRadius, power);
+            source.ApplySweptMelee(item, origin, Edge(from, fromRotation, backLowerLocal), lower, edgeRadius, power);
+        }
         internal void EndSkillPose()
         {
             if (!SkillControlled) return;
@@ -339,7 +365,7 @@ namespace DogLife
                 trailPoints[i] = p;
             }
             trail.positionCount = trailPoints.Length; trail.SetPositions(trailPoints);
-            trail.widthMultiplier = strength * (stage == 1 ? 1.36f : 1.02f);
+            trail.widthMultiplier = strength * (stage == 1 ? ChopTrailWidth : 1.02f);
         }
 
         void GroundImpact()

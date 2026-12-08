@@ -6,7 +6,7 @@ namespace DogLife
     public struct ValleySummonShot : INetworkStruct
     {
         public Vector3 Origin, Heading, EndPoint, Contact;
-        public float EndAge, DropHeight;
+        public float EndAge;
         public NetworkBool Impact;
     }
 
@@ -77,7 +77,7 @@ namespace DogLife
             SplitShotCount = Mathf.Clamp(requestedCount, 1, SplitSkill.CountAt(SplitReleaseAge));
             SplitSkill.Release(SplitReleaseAge, SplitShotCount, forward, SplitSkill.ResolveAim(new Ray(origin, forward)));
             for (int i = 0; i < SplitShotCount; i++) SplitShots.Set(i, new ValleySummonShot {
-                Origin = SplitSkill.PositionAt(i), Heading = SplitSkill.HeadingAt(i), DropHeight = SplitSkill.DropHeightAt(i), EndAge = -1
+                Origin = SplitSkill.OriginAt(i), Heading = SplitSkill.HeadingAt(i), EndAge = -1
             });
             SplitCooldown = TickTimer.CreateFromSeconds(Runner, SplitSkill.Cooldown);
         }
@@ -104,10 +104,13 @@ namespace DogLife
                 if (!skill.IsReleased)
                 {
                     skill.Release(SplitReleaseAge, SplitShotCount, SplitHeading, SplitOrigin + SplitHeading * 100);
-                    for (int i = 0; i < SplitShotCount; i++) skill.SetLaunch(i, SplitShots[i].Origin, SplitShots[i].Heading, SplitShots[i].DropHeight);
                 }
                 for (int i = 0; i < SplitShotCount; i++)
+                {
+                    // 각 발사 시점의 출발점과 높이를 그대로 받아 관찰자도 같은 공중 경로를 봅니다.
+                    skill.SetLaunch(i, SplitShots[i].Origin, SplitShots[i].Heading);
                     skill.ApplyNetworkEnd(i, SplitShots[i].EndAge, SplitShots[i].EndPoint, SplitShots[i].Impact, SplitShots[i].Contact);
+                }
             }
             skill.Advance(SplitElapsed, HasStateAuthority);
             if (HasStateAuthority)
@@ -115,6 +118,7 @@ namespace DogLife
                 for (int i = 0; i < SplitShotCount; i++)
                 {
                     var shot = SplitShots[i];
+                    shot.Origin = skill.OriginAt(i); shot.Heading = skill.HeadingAt(i);
                     shot.EndAge = skill.FinishAgeAt(i); shot.EndPoint = skill.PositionAt(i); shot.Impact = skill.ImpactAt(i);
                     shot.Contact = skill.ContactAt(i);
                     SplitShots.Set(i, shot);

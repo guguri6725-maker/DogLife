@@ -287,7 +287,7 @@ namespace DogLife
             else if (Time.time >= releaseAt) armLength = Mathf.Min(allowedLength, Mathf.SmoothDamp(armLength, allowedLength, ref armVelocity, returnSmoothTime));
             // 벽 충돌 거리와 차징 줌을 분리해 발사·취소 시에도 부드럽게 원래 거리로 돌아옵니다.
             if(!bowCombat||!target.IsChildOf(bowCombat.transform))bowCombat=target.GetComponentInParent<BasicWeaponCombat>();
-            bool drawing=readInput&&blend>=1&&bowCombat&&bowCombat.IsCharging;
+            bool drawing=readInput&&blend>=1&&bowCombat&&bowCombat.IsBowCharging;
             float zoomTarget=drawing?Mathf.Min(bowZoomDistance,Mathf.Max(0,distance-.75f)):0;
             bowZoom=Mathf.SmoothDamp(bowZoom,zoomTarget,ref bowZoomVelocity,bowZoomSmoothTime);
             float viewLength=Mathf.Max(Mathf.Min(.75f,armLength),armLength-bowZoom);

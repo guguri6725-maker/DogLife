@@ -16,12 +16,10 @@ namespace DogLife
         [SerializeField, Min(0)] float explosionDamage = 6;
         [SerializeField, Min(.1f)] float explosionRadius = 2.5f;
         const float FadeSeconds = 1.25f, Radius = .3f;
-        // 기존 분열검의 생성/연사 간격을 유지하고 최대 수만 3으로 줄입니다.
-        internal const int Capacity = 3;
-        internal const float SplitInterval = 1f, ShotInterval = .2f;
+        // 기존 분열검의 네 모서리 배치와 생성/연사 간격을 유지합니다.
+        internal const int Capacity = 4;
+        internal const float SplitInterval = 1f, ShotInterval = .4f;
         const float SplitRelease = .26f;
-        const float DropSeconds = .34f, DropDistance = 1.2f, RunBlendSeconds = .12f;
-        const float WalkoverHeight = 8f, WalkoverLookAhead = 1.65f;
         PlayerSpiritVisual spirit;
         PlayerWeapons weapons;
         BasicWeaponCombat basicAttack;
@@ -30,21 +28,20 @@ namespace DogLife
         ValleyNetworkActor actor;
         ValleyBarkAnimationPreview barkPreview;
         [SerializeField] ValleyAxeHook axeHook;
-        CapsuleCollider capsule;
         ValleyActiveSkills soloSkills;
         sealed class Summon
         {
             public ValleyShibaSummonVisual visual;
-            public Vector3 position, heading, contact;
-            public float travelled, dropHeight, surfaceY, finishAge = -1;
-            public bool launched, landed, impact, networkEndApplied;
+            public Vector3 position, origin, heading, contact;
+            public float travelled, finishAge = -1;
+            public bool launched, impact, networkEndApplied;
         }
         readonly Summon[] summons = new Summon[Capacity];
         readonly System.Collections.Generic.HashSet<CombatHealth> explosionTargets = new System.Collections.Generic.HashSet<CombatHealth>();
-        readonly RaycastHit[] walkoverHits = new RaycastHit[24];
         Color tint;
         float started, nextReady, requestedAt, lastAge, releaseAge;
         int shotCount;
+        Vector3 releasePoint, releaseForward;
         bool active, awaiting, released;
         internal ValleyActiveSkills EquippedSkills
         {
@@ -76,7 +73,7 @@ namespace DogLife
         internal Vector3 PositionAt(int index) => summons[index].position;
         internal Vector3 HeadingAt(int index) => summons[index].heading;
         internal Vector3 ContactAt(int index) => summons[index].contact;
-        internal float DropHeightAt(int index) => summons[index].dropHeight;
+        internal Vector3 OriginAt(int index) => summons[index].origin;
         internal float FinishAgeAt(int index) => summons[index].finishAge;
         internal bool ImpactAt(int index) => summons[index].impact;
         internal int LastHitCount { get; private set; }
@@ -88,7 +85,7 @@ namespace DogLife
         {
             spirit = GetComponent<PlayerSpiritVisual>(); weapons = GetComponent<PlayerWeapons>();
             health = GetComponent<CombatHealth>(); basicAttack = GetComponent<BasicWeaponCombat>();
-            potion = GetComponent<ValleyPotionUse>(); capsule = GetComponent<CapsuleCollider>();
+            potion = GetComponent<ValleyPotionUse>();
             actor = GetComponentInParent<ValleyNetworkActor>();
             barkPreview = GetComponent<ValleyBarkAnimationPreview>();
             if (!ValleyNetworkRules.Active) soloSkills = ValleyActiveSkills.Load(ValleyCharacterProfile.Load());
@@ -199,23 +196,12 @@ namespace DogLife
         { return FormationPoint(0, Horizontal(direction)); }
         Vector3 FormationPoint(int index, Vector3 direction)
         {
-            Vector3 foot = transform.position; if (capsule) foot.y = capsule.bounds.min.y;
-            Ground(foot, out foot);
-            // 좌우/상단 위치는 Hierarchy에서 만든 배치 프리팹의 세 기준점을 읽습니다.
+            // 분열검의 우상/좌상/좌하/우하 위치를 Hierarchy의 네 기준점으로 보관합니다.
             Vector3 local = formationLayout.GetChild(index).localPosition;
-            Vector3 side = Vector3.Cross(Vector3.up, direction) * local.x;
-            Vector3 offset = direction * local.z + side;
-            float ahead = offset.magnitude; direction = offset.normalized;
-            // 가까운 벽 뒤에 소환되지 않도록 출발 위치부터 검사합니다.
-            foreach (var hit in Physics.SphereCastAll(foot + Vector3.up * .6f, Radius, direction, ahead,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<CombatHealth>()
-                    || Walkover(hit.collider) || hit.normal.y > .55f) continue;
-                ahead = Mathf.Min(ahead, Mathf.Max(0, hit.distance - .05f));
-            }
-            var point = foot + direction * ahead;
-            return (Ground(point, out var floor) ? floor : foot) + Vector3.up * local.y;
+            var point = spirit.SwordCentre + Vector3.Cross(Vector3.up, direction) * local.x
+                + direction * local.z + Vector3.up * local.y;
+            point.y = Mathf.Max(spirit.SwordFloor + .38f, point.y);
+            return point;
         }
         internal void Begin(float age, Vector3 origin, Vector3 direction, Color color)
         {
@@ -231,8 +217,9 @@ namespace DogLife
             if (summons[index] != null) return summons[index];
             var s = new Summon { position = FormationPoint(index, direction), heading = direction };
             // Hierarchy에서 만든 프리팹을 재생할 때만 복제합니다.
-            s.visual = Instantiate(summonPrefab, s.position, Quaternion.LookRotation(direction));
+            s.visual = Instantiate(summonPrefab, s.position, FlightRotation(direction));
             s.visual.gameObject.SetActive(true); s.visual.Configure(tint);
+            PlaceVisual(s);
             summons[index] = s;
             return s;
         }
@@ -245,13 +232,10 @@ namespace DogLife
                 bool isNew = summons[i] == null;
                 var s = EnsureSummon(i, direction);
                 s.position = FormationPoint(i, direction); s.heading = direction;
-                bool floating = formationLayout.GetChild(i).localPosition.y > .25f;
-                var hover = floating ? Vector3.up * (Mathf.Sin(age * 2.2f) * .025f) : Vector3.zero;
-                s.visual.transform.SetPositionAndRotation(s.position + hover,
-                    Quaternion.LookRotation(direction) * Quaternion.Euler(floating ? -6 : 0, 0, 0));
+                PlaceVisual(s);
                 // 첫 소환은 .24초, 이후 분열은 기존 .26~1 구간에 걸쳐 모습을 갖춥니다.
                 float duration = i == 0 ? .24f : SplitInterval * (1 - SplitRelease);
-                s.visual.Present(Mathf.Clamp01((age - birth) / duration) * anticipation, anticipation, -1, false, floating ? 1 : 0);
+                s.visual.Present(Mathf.Clamp01((age - birth) / duration) * anticipation, anticipation, -1, false);
                 if (isNew && age - birth < .15f) GameAudio.Play("Synthesis_Material_Add", s.position, .4f, .85f + i * .13f);
             }
         }
@@ -259,7 +243,7 @@ namespace DogLife
         {
             if (!active || released) return;
             awaiting = false; released = true; releaseAge = age; shotCount = Mathf.Clamp(count, 1, CountAt(age));
-            direction = Horizontal(direction);
+            releasePoint = point; releaseForward = direction.normalized;
             for (int i = 0; i < Capacity; i++)
             {
                 if (i >= shotCount)
@@ -267,19 +251,37 @@ namespace DogLife
                     if (summons[i] != null && summons[i].visual) Destroy(summons[i].visual.gameObject);
                     summons[i] = null; continue;
                 }
-                var s = EnsureSummon(i, direction);
-                s.position = FormationPoint(i, direction);
-                s.dropHeight = Ground(s.position, out var floor, 2) ? Mathf.Max(0, s.position.y - floor.y) : 0;
-                s.surfaceY = s.position.y - s.dropHeight;
-                Vector3 aim = Vector3.ProjectOnPlane(point - s.position, Vector3.up);
-                s.heading = aim.sqrMagnitude > .001f && Vector3.Dot(aim, direction) > 0 ? aim.normalized : direction;
+                var s = EnsureSummon(i, Horizontal(direction));
+                PrepareLaunch(s, i, 0);
             }
         }
-        internal void SetLaunch(int index, Vector3 position, Vector3 direction, float dropHeight = 0)
+        internal void SetLaunch(int index, Vector3 position, Vector3 direction)
         {
-            summons[index].position = position; summons[index].heading = Horizontal(direction);
-            summons[index].dropHeight = Mathf.Max(0, dropHeight);
-            summons[index].surfaceY = position.y - summons[index].dropHeight;
+            var s = summons[index];
+            s.origin = position; s.heading = direction.normalized;
+            if (s.finishAge < 0) s.position = position + s.heading * s.travelled;
+        }
+        static Vector3 ShotDirection(Vector3 origin, Vector3 point, Vector3 forward)
+        {
+            var delta = point - origin;
+            return delta.sqrMagnitude > .000001f && Vector3.Dot(delta, forward) > 0 ? delta.normalized : forward;
+        }
+        void PrepareLaunch(Summon s, int index, float untilShot)
+        {
+            // 아직 발사되지 않은 소환체는 원래 검처럼 플레이어를 따라오며 살짝 뒤로 당깁니다.
+            var position = FormationPoint(index, Horizontal(releaseForward));
+            if (index > 0) position -= ShotDirection(position, releasePoint, releaseForward)
+                * (.2f * Mathf.SmoothStep(0, 1, 1 - untilShot / .12f));
+            s.origin = s.position = weapons.SafeLaunchOrigin(position);
+            s.heading = ShotDirection(s.position, releasePoint, releaseForward);
+        }
+        static Quaternion FlightRotation(Vector3 direction) => Quaternion.LookRotation(direction,
+            Mathf.Abs(Vector3.Dot(direction, Vector3.up)) > .98f ? Vector3.forward : Vector3.up);
+        static void PlaceVisual(Summon s)
+        {
+            var rotation = FlightRotation(s.heading);
+            // 기존 검 중심을 비행 기준으로 쓰되 강아지의 발바닥은 그 아래 빛길에 놓습니다.
+            s.visual.transform.SetPositionAndRotation(s.position - rotation * Vector3.up * .32f, rotation);
         }
         internal void RejectRequest() { awaiting = false; }
         internal void ClearCharge()
@@ -313,10 +315,13 @@ namespace DogLife
             {
                 var s = summons[i];
                 float fireAt = releaseAge + ShotInterval * i;
+                if (!s.launched && authority) PrepareLaunch(s, i, fireAt - age);
                 if (age >= fireAt && !s.launched)
                 {
                     s.launched = true;
-                    if (age < fireAt + .2f) { s.visual.TakeOff(s.dropHeight > .25f); GameAudio.Play("SwordAttack", s.position, .45f, .75f + i * .08f); }
+                    PlaceVisual(s);
+                    s.visual.TakeOff(true);
+                    if (age < fireAt + .2f) GameAudio.Play("SwordAttack", s.position, .45f, .75f + i * .08f);
                 }
                 AdvanceSummon(s, age, fireAt, authority);
                 if (s.finishAge < 0 || age - s.finishAge < FadeSeconds) finished = false;
@@ -332,123 +337,63 @@ namespace DogLife
         void AdvanceSummon(Summon s, float age, float fireAt, bool authority)
         {
             if (!s.visual) return;
-            bool drop = s.dropHeight > .25f;
             float elapsed = Mathf.Max(0, age - fireAt);
             if (s.launched && s.finishAge < 0)
             {
-                // 거리로 종료하지 않고 적/벽 충돌 또는 지면 이탈 때만 끝냅니다.
-                float goal = TravelAt(elapsed, drop);
-                // 한 프레임에 먼 거리를 이동해도 지형과 첫 충돌을 빠뜨리지 않습니다.
+                // 바닥으로 끌어내리지 않고 원래 검처럼 조준점까지 3차원 직선으로 달립니다.
+                float goal = elapsed * chargeSpeed;
                 while (s.travelled < goal - .0001f && s.finishAge < 0)
                 {
-                    float step = Mathf.Min(.15f, goal - s.travelled);
-                    // 위에서 내려오는 강아지의 공중 높이와 바위를 넘는 지면 높이를 분리합니다.
-                    var foot = new Vector3(s.position.x, s.surfaceY, s.position.z);
-                    if (!TravelGround(foot, foot + s.heading * step, s.heading, out var next))
-                    { if (authority) Finish(s, age, false, s.position); break; }
-                    float surfaceY = next.y;
-                    if (drop)
-                    {
-                        // 작은 이동 구간마다 포물선 높이를 계산해 벽을 뚫거나 바닥으로 순간 이동하지 않습니다.
-                        float u = Mathf.Clamp01((Mathf.Sqrt(.16f + 2.4f * (s.travelled + step) / DropDistance) - .4f) / 1.2f);
-                        next.y += s.dropHeight * (1 - Mathf.SmoothStep(0, 1, u));
-                    }
+                    float step = Mathf.Min(.3f, goal - s.travelled);
+                    var next = s.position + s.heading * step;
                     if (authority && Sweep(s.position, next, s.heading, out var target, out var point, out var distance))
                     {
-                        s.position = Vector3.Lerp(s.position, next, Mathf.Clamp01(distance / Mathf.Max(.0001f, Vector3.Distance(s.position, next))));
+                        s.position = Vector3.Lerp(s.position, next, Mathf.Clamp01(distance / step));
                         int previousHits = LastHitCount;
                         if (target && !target.Dead && ValleyNetworkRules.CanHit(target, this)) Strike(target, point, s.heading);
-                        // 직접 맞은 적도 별도의 폭발 피해를 받습니다. 방장/솔로만 한 번 판정합니다.
+                        // 박치기와 주변 폭발은 기존처럼 각각 한 번씩 판정합니다.
                         if (Explode(point, s.heading) && LastHitCount == previousHits) ReportContact();
                         Finish(s, age, true, point); break;
                     }
-                    s.position = next; s.surfaceY = surfaceY; s.travelled += step;
+                    s.position = next; s.travelled += step;
                 }
+                // 사거리는 제한하지 않되 아무것도 없는 맵 바깥에서만 소환체를 회수합니다.
+                if (authority && s.finishAge < 0 && OutsideWorld(s.position)) Finish(s, age, false, s.position);
             }
-            float uDrop = drop ? Mathf.Clamp01(elapsed / DropSeconds) : 1;
-            float air = drop ? 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.55f, 1, uDrop)) : 0;
-            float landing = drop && elapsed >= DropSeconds ? Mathf.Sin(Mathf.Clamp01((elapsed - DropSeconds) / .18f) * Mathf.PI) : 0;
-            float pitch = drop ? Mathf.Lerp(-6, 0, uDrop) + Mathf.Sin(uDrop * Mathf.PI) * 14 : 0;
-            s.visual.transform.SetPositionAndRotation(s.position, Quaternion.LookRotation(s.heading) * Quaternion.Euler(pitch, 0, 0));
-            if (drop && s.launched && !s.landed && uDrop >= 1 && s.finishAge < 0)
-            { s.landed = true; s.visual.Land(); }
+            PlaceVisual(s);
             float visualAge = anticipation + elapsed;
             float visualEnd = s.finishAge < 0 ? -1 : anticipation + Mathf.Max(0, s.finishAge - fireAt);
-            s.visual.Present(visualAge, anticipation, visualEnd, s.impact, air, landing);
+            s.visual.Present(visualAge, anticipation, visualEnd, s.impact);
         }
-        float TravelAt(float elapsed, bool drop)
+        static bool OutsideWorld(Vector3 position)
         {
-            if (!drop) return elapsed * chargeSpeed;
-            float u = Mathf.Clamp01(elapsed / DropSeconds);
-            float approach = DropDistance * (.4f * u + .6f * u * u);
-            float run = Mathf.Max(0, elapsed - DropSeconds), blend = Mathf.Min(run, RunBlendSeconds);
-            float landingSpeed = DropDistance * 1.6f / DropSeconds;
-            return approach + landingSpeed * blend + (chargeSpeed - landingSpeed) * blend * blend / (2 * RunBlendSeconds)
-                + chargeSpeed * Mathf.Max(0, run - RunBlendSeconds);
-        }
-        bool Ground(Vector3 point, out Vector3 grounded, float extraDrop = 0)
-        {
-            grounded = point; float nearest = float.MaxValue; bool found = false;
-            foreach (var hit in Physics.RaycastAll(point + Vector3.up * .85f, Vector3.down, 2.1f + extraDrop,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<CombatHealth>()
-                    || hit.normal.y < .45f || hit.distance >= nearest) continue;
-                nearest = hit.distance; grounded = hit.point; found = true;
-            }
-            return found;
+            var terrain = Terrain.activeTerrain;
+            if (!terrain || !terrain.terrainData) return false;
+            var bounds = new Bounds(terrain.transform.position + terrain.terrainData.size * .5f, terrain.terrainData.size);
+            bounds.Expand(200);
+            return !bounds.Contains(position);
         }
         static bool Walkover(Collider collider)
         {
             var surface = collider.GetComponentInParent<ValleySummonWalkoverSurface>();
             return surface && surface.isActiveAndEnabled;
         }
-        bool TravelGround(Vector3 from, Vector3 to, Vector3 heading, out Vector3 grounded)
-        {
-            // 앞쪽 바위 윗면을 미리 읽어 올라가고, 지나간 뒤에는 부드럽게 지면으로 내려옵니다.
-            bool found = Ground(to, out var floor, WalkoverHeight);
-            float height = found ? floor.y : float.NegativeInfinity;
-            float underfoot = height;
-            for (int i = 0; i <= 3; i++)
-            {
-                var probe = to + heading * (WalkoverLookAhead * i / 3f);
-                int count = Physics.RaycastNonAlloc(probe + Vector3.up * WalkoverHeight, Vector3.down,
-                    walkoverHits, WalkoverHeight * 2, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-                var hits = count == walkoverHits.Length
-                    ? Physics.RaycastAll(probe + Vector3.up * WalkoverHeight, Vector3.down, WalkoverHeight * 2,
-                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) : walkoverHits;
-                if (hits != walkoverHits) count = hits.Length;
-                for (int j = 0; j < count; j++)
-                {
-                    var hit = hits[j];
-                    if (hit.normal.y < .35f || !Walkover(hit.collider)) continue;
-                    height = Mathf.Max(height, hit.point.y + .035f); found = true;
-                    if (i == 0) underfoot = Mathf.Max(underfoot, hit.point.y + .035f);
-                }
-            }
-            grounded = to;
-            if (!found) return false;
-            float step = Vector3.Distance(from, to);
-            grounded.y = Mathf.Max(underfoot, Mathf.MoveTowards(from.y, height, step * (height > from.y ? 3.8f : 2.4f)));
-            return true;
-        }
         bool Sweep(Vector3 from, Vector3 to, Vector3 heading, out CombatHealth target, out Vector3 point, out float distance)
         {
-            var start = from + Vector3.up * .64f + heading * .5f;
+            var start = from + heading * .5f;
             var delta = to - from; float length = delta.magnitude;
             target = null; point = start; distance = float.PositiveInfinity;
             // 이미 머리와 겹친 상대도 첫 프레임에 처리합니다.
             foreach (var c in Physics.OverlapSphere(start, Radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
             {
                 if (!Candidate(c, out var hp)) continue;
-                if (!hp && c.ClosestPoint(start).y < start.y - Radius * .8f) continue;
                 target = hp; point = c.ClosestPoint(start); distance = 0; return true;
             }
             if (length <= .00001f) return false;
             foreach (var hit in Physics.SphereCastAll(start, Radius, delta / length, length,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
             {
-                if (hit.distance >= distance || !Candidate(hit.collider, out var hp) || (!hp && hit.normal.y > .55f)) continue;
+                if (hit.distance >= distance || !Candidate(hit.collider, out var hp)) continue;
                 distance = hit.distance; target = hp; point = hit.point;
             }
             return !float.IsPositiveInfinity(distance);

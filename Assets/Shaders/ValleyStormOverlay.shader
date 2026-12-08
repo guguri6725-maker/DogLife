@@ -43,8 +43,9 @@ Shader "Valley/Storm/Overlay"
                 float3 color; float alpha;
                 if(_Vignette>.5)
                 {
-                    float edge=pow(saturate(length((i.uv-.5)*1.45)),3.5);
-                    color=float3(.30,.18,.55); alpha=edge*.35*_Strength;
+                    // 자기장 밖에서는 화면에 옅은 붉은 기를 더하고 가장자리만 조금 진하게 표시합니다.
+                    float edge=pow(saturate(length((i.uv-.5)*1.45)),2.5);
+                    color=float3(.72,.035,.05); alpha=lerp(.025,.22,edge)*_Strength;
                 }
                 else
                 {

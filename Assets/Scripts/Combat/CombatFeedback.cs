@@ -139,7 +139,7 @@ namespace DogLife
             // SpringValley 전용 도끼가 연결된 기본 공격만 독립된 충격 효과를 사용합니다.
             var axeCombat = attacker ? attacker.GetComponent<BasicWeaponCombat>() : null;
             bool axeImpact = contactVfx && weapon && weapon.weaponCategory == InventoryWeapon.WeaponCategory.Axe
-                && axeCombat && axeCombat.GuidedAxe;
+                && axeCombat && (axeCombat.GuidedAxe || axeCombat.HeavyRunning);
             if (axeImpact) hitSlow = false;
             bool enhancedSword = ValleySwordEnhancement.ScaleDamage(attacker, weapon, target, ref amount, ref useFullPlayerDamage);
             ValleyFurySkill.ScaleDamage(attacker, target, ref amount, ref useFullPlayerDamage);

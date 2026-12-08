@@ -272,6 +272,14 @@ namespace DogLife
             if (AttackMovementLocked) horizontal = Vector3.zero;
             if(IsKnockedBack)horizontal=knockbackVelocity*Mathf.Clamp01((knockbackUntil-Time.time)/knockbackDuration);
             horizontal=ResolveMeleeApproach(horizontal);
+            if (attackCombo && attackCombo.HeavyRunning && !IsKnockedBack && Grounded)
+            {
+                // 강공격 전진도 기존 물리 이동과 벽·지면 검사를 거칩니다.
+                horizontal = attackCombo.HeavyLungeVelocity;
+                float travel = horizontal.magnitude * Time.fixedDeltaTime;
+                if (travel > 0 && (!HeavyLungePathClear(horizontal.normalized, travel)
+                    || !ApproachSupported(horizontal.normalized, travel))) horizontal = Vector3.zero;
+            }
             float stepLift = ResolveStep(horizontal);
             horizontal = LimitWallMovement(horizontal);
             var velocity = new Vector3(horizontal.x, body.linearVelocity.y, horizontal.z);

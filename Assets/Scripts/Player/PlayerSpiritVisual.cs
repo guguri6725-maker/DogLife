@@ -180,7 +180,7 @@ namespace DogLife
 
         void OnStrike(Vector3 direction, float meleeReach)
         {
-            if (combat.GuidedSword || combat.GuidedAxe || combat.SpiritBow) return;
+            if (combat.HeavyRunning || combat.GuidedSword || combat.GuidedAxe || combat.SpiritBow) return;
             if (!motor.IsDashing && !float.IsNegativeInfinity(dashStarted)) EndDashVisual();
             strikeDirection = direction.normalized;
             strikeTime = Time.time;
@@ -224,6 +224,15 @@ namespace DogLife
         {
             if (!EnsureSword()) return;
             flyingSword.Prepare(this, reach, stage, windupTime);
+        }
+
+        // 강공격도 장착 중인 검을 그대로 사용합니다.
+        internal SpiritFlyingSword AcquireHeavySword()
+        {
+            if (!EnsureSword()) return null;
+            flyingSword.ShowEquipped(this);
+            flyingSword.BeginHeavyPose();
+            return flyingSword;
         }
 
         void UpdateEquippedWeapons()
